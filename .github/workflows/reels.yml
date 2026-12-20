@@ -1,0 +1,67 @@
+name: daily-reel
+
+on:
+  schedule:
+    - cron: "43 10 * * *"   # 매일 19:43 KST (UTC 10:43). 원하는 시간으로 바꾸세요.
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "참조할 바이럴 영상 URL (비우면 Apify 로 자동 발굴)"
+        required: false
+      upload:
+        description: "인스타에 업로드"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # data/state.json (사용한 원본/게시 이력) 커밋용
+
+concurrency:
+  group: daily-reel
+  cancel-in-progress: false
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg + Korean font
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-noto-cjk
+      - run: pip install -r requirements.txt
+      - name: Make reel
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          INPUT_URL: ${{ github.event.inputs.url }}
+          INPUT_UPLOAD: ${{ github.event.inputs.upload }}
+        run: |
+          args=()
+          [ -n "$INPUT_URL" ] && args+=(--url "$INPUT_URL")
+          [ "$INPUT_UPLOAD" = "false" ] && args+=(--no-upload)
+          python -m reels run "${args[@]}"
+      - name: Save state
+        if: always()
+        run: |
+          git config user.name "reels-bot"
+          git config user.email "reels-bot@users.noreply.github.com"
+          git add data/state.json
+          git diff --cached --quiet || (git commit -m "chore: update reel state" && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reel-${{ github.run_id }}
+          path: |
+            output/*/final.mp4
+            output/*/plan.json
+            output/*/source.json
+            output/*/transcript.txt
+          retention-days: 14
