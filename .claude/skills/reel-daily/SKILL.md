@@ -1,0 +1,102 @@
+---
+name: reel-daily
+description: >-
+  pstagram 의 하루치 릴스를 처음부터 끝까지 만든다 - 해외 outlier 릴스 하나를 골라 공식(formula)만 빌리고,
+  /ig-reel 절차로 한국어 대본을 쓰고, 로컬 음성/화면으로 렌더하고, 인스타에 게시한다. "오늘 릴스 만들어",
+  "릴스 하나 올려", "daily reel", 예약 실행 세션이 이 프로젝트를 열었을 때 사용.
+---
+
+# reel-daily
+
+이 프로젝트의 모든 글쓰기는 설치된 instagram-agent-skill 을 따른다. 우선순위:
+`/ig-viral` → `/ig-reel` → `/ig-caption` → `/ig-human`. 이 파일은 그 순서와, 한국어·자동화에 맞게
+바꾼 부분만 적는다. 각 스킬의 규칙과 이 파일이 충돌하면 **스킬 규칙이 이긴다**. 단 두 가지는 예외:
+(1) 한국어로 쓴다, (2) 사용자가 촬영하는 대신 로컬 AI 음성으로 렌더한다.
+
+외부 API 는 쓰지 않는다. 글은 Claude(당신)가 쓰고, 계산·음성·렌더는 로컬 도구가 한다.
+유일한 예외는 인스타 공식 게시 API.
+
+## 0. 준비 (매번)
+
+```bash
+python -m reels check
+```
+`instagram/voice.md` 가 없으면 `instagram/voice.template.md` 를 채워서 만든다. 채널 콘셉트는
+config/accounts.json 의 계정들과 instagram/log.md 에서 추론하고, 모르면 "20~30대 직장인 자기계발"로
+두고 사용자에게 알린다. `~/.claude/instagram` 은 `instagram/` 을 가리켜야 한다
+(`ln -sfn "$PWD/instagram" ~/.claude/instagram`).
+
+## 1. 리서치 (/ig-viral) - 주 1회만
+
+`data/research/swipe.json` 이 7일보다 오래됐거나 없을 때만:
+```bash
+python -m reels research
+```
+/ig-viral 4단계대로 결과를 읽는다: 상위 1/3 에 많은 공식, 상하위 구조 차이, unclassified 훅.
+표본이 작으면(40개 미만) 작다고 말한다. 계정 목록 수정은 사용자 승인 후에만.
+
+## 2. 오늘의 참조 하나
+
+```bash
+python -m reels next
+```
+작업 폴더, 원본 메타데이터(outlier 배수, 공식, 첫 3초 훅), 원본 전사본이 나온다.
+**공식만 빌린다.** 원본의 문장, 예시, 사연, 수치를 옮기지 않는다. 번역도 금지.
+분석할 것: 훅 공식, 훅 이후 7초 안의 stake, 비트 수와 길이, payoff 위치, 마지막 ask.
+
+## 3. 대본 (/ig-reel)
+
+/ig-reel 의 루프를 그대로 하되 한국어로:
+
+1. `instagram/voice.md`, `instagram/swipe.md`, `.claude/skills/ig-reel/hooks.json` 을 읽는다.
+2. **훅 3개**: 서로 다른 공식 3개 (참조 원본의 공식 1개 + 스와이프에서 잘 되는 공식 2개).
+   각각 `spoken`(말), `onscreen`(6단어 이하 카드), `gloss_en`(점수용 영어 직역, 의역 금지).
+3. 점수는 build 가 `hookscore.py` 로 매긴다. 50 미만이 1등이면 훅을 다시 쓴다.
+4. 비트: HOOK(0~2s) → STAKE(~7s) → BODY(한 비트 한 생각) → PAYOFF → LOOP(훅의 단어를 다시).
+   총 25~40초, 비트 6~9개. 한 문장이 4초를 넘으면 쪼갠다.
+5. 한국어 낭독 규칙: 말하는 문장(text)에는 **숫자 기호를 쓰지 않는다** ("3개" → "세 개",
+   "5분" → "오 분"). 화면 카드(onscreen)에는 숫자를 쓴다. 영어 단어는 한글 발음으로.
+6. 사실을 지어내지 않는다. 통계·연구·사례·수익이 필요하면 일반론으로 쓰거나 빼라.
+   `{{placeholder}}` 가 남은 plan 은 build 가 거부한다.
+7. visual: 비트마다 2~4개 영어 단어 (assets/broll 파일명 매칭용, 예: "phone bed night").
+
+## 4. 캡션 (/ig-caption → /ig-human)
+
+- 첫 줄이 125자 안에서 끝나고, 더보기 전에 구체적인 것(숫자, 이름)이 보이게.
+- 요청은 하나 (댓글 키워드 / 저장 / 팔로우 중 하나).
+- 해시태그는 **최대 5개** (2025-12-18 부터 상한). 본문이 아니라 `hashtags` 배열에.
+- AI 음성 표기 문구는 build 가 자동으로 붙인다 (Supertonic 라이선스 의무). 직접 쓰지 않는다.
+- 쓴 뒤 /ig-human 기준으로 다시 읽는다: 상투어, 기계적 3단 나열, "단순히 X가 아니라 Y" 금지.
+
+## 5. plan.json 작성 → 빌드
+
+작업 폴더에 `plan.json` 을 쓴다. 형식은 `reels/build.py` 맨 위 docstring.
+첫 비트의 text 는 고른 훅의 spoken 과 같아야 하고, onscreen 은 그 훅의 onscreen.
+
+```bash
+python -m reels build output/<폴더>
+```
+리포트의 WARN 을 모두 고치고 다시 빌드한다:
+- 훅 3초 초과 → 훅을 줄인다
+- 발음 의심 → 그 문장을 다르게 쓴다 (숫자, 영어, 줄임말이 주원인)
+- 루프 없음 → 마지막 문장에 훅의 단어를 넣는다
+- 캡션 lint FAIL → 고친다
+
+`final.mp4` 에서 프레임 2~3장을 뽑아 직접 본다 (자막 겹침, 안전 영역, 가독성):
+```bash
+ffmpeg -v error -ss 1 -i output/<폴더>/final.mp4 -frames:v 1 -vf scale=540:-2 /tmp/f1.png
+```
+
+## 6. 게시
+
+```bash
+python -m reels publish output/<폴더>
+```
+- IG 자격 증명이 없으면 게시하지 않고 "제작 완료, 게시 대기"로 끝낸다.
+- 하루 1개. `instagram/log.md` 에 오늘 날짜가 이미 있으면 게시하지 않는다.
+- 게시 후 `data/state.json`, `instagram/log.md` 를 커밋하고 푸시한다 (output/ 은 커밋하지 않음).
+
+## 7. 보고
+
+마지막에 /ig-reel 의 REEL READY 블록 형식으로: 참조한 원본(계정, 배수, 공식), 고른 훅과 점수,
+길이, WARN 처리 내역, 게시 링크 또는 미게시 사유.

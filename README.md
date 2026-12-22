@@ -1,86 +1,62 @@
-# pstagram: 해외 바이럴 참조 인스타 릴스 자동 제작 + 업로드
+# pstagram: 해외 outlier 릴스의 공식만 빌려 한국어 릴스를 자동으로 만들고 올리기
 
-해외 "faceless 리메이크" 채널들이 실제로 쓰는 도구 조합을 그대로 자동화했습니다.
+[instagram-agent-skill](https://github.com/Jakeschincariol/instagram-agent-skill)(MIT)을 최우선으로 쓰고,
+외부 API 없이 로컬에서 돈다. 글은 Claude 가 스킬 절차대로 쓰고, 계산·음성·렌더는 로컬 도구가 한다.
 
-| 단계 | 도구 | 비용 |
-|---|---|---|
-| 1. 바이럴 발굴 | **Apify** (`clockworks/tiktok-scraper`, `apify/instagram-reel-scraper`) | 유료, 매달 $5 무료 크레딧 |
-| 2. 원본 다운로드 | 스크레이퍼 직접 링크 → **yt-dlp** | 무료 |
-| 3. 전사 | **OpenAI Whisper** | 유료 (분당 약 $0.006) |
-| 4. 바이럴 분석 + 새 대본 | **GPT** (전사 + 캡션 + 키프레임 4장 비전 분석) | 유료 (릴스당 1~3센트) |
-| 5. 내레이션 | **ElevenLabs** (`eleven_multilingual_v2`, 글자 단위 타임스탬프) | 유료 |
-| 6. B-roll | **Pexels API** 세로 스톡 영상 | 무료 |
-| 7. 편집 | **ffmpeg**: 1080x1920, 컷마다 줌인, Submagic/Hormozi 스타일 단어 강조 자막, 상단 훅 문구, 배경음악 덕킹 | 무료 |
-| 8. 업로드 | **Instagram Graph API** (resumable 로컬 업로드, `is_ai_generated` 라벨) | 무료 |
-| 스케줄 | **GitHub Actions** cron (매일 1개) | 무료 |
+| 단계 | 하는 일 | 도구 | 외부 API |
+|---|---|---|---|
+| 리서치 (주 1회) | 지정 계정만 읽고 **계정 중앙값 대비 배수(outlier)** 로 순위, 첫 3초 훅 전사, 공식 분류 | `/ig-viral` + 스킬 `swipe.py` + yt-dlp + 로컬 Whisper | 없음 |
+| 참조 고르기 | 아직 안 쓴 1위 outlier, 원본 전사본은 분석용으로만 | `python -m reels next` | 없음 |
+| 대본 | 훅 3개(서로 다른 공식) → 채점 → 비트 시트 → 화면 카드 | `/ig-reel` + 스킬 `hookscore.py`, `hooks.json` (26개 공식) | 없음 (Claude) |
+| 캡션 | 125자 미리보기, 요청 1개, 해시태그 5개 상한, 휴머나이저 | `/ig-caption`, `/ig-human` + 스킬 `humanize.py` | 없음 |
+| 음성 | 비트별 합성 → Whisper 로 발음 검증·단어 타이밍 | **Supertonic 3** (Supertone, 로컬 ONNX, 한국어) | 없음 |
+| 화면 | 내 클립(`assets/broll/`) → 없으면 로컬 생성 배경, 4초 넘는 비트는 컷 추가 | ffmpeg | 없음 (Pexels 는 키 있을 때만) |
+| 편집 | 1080x1920, 훅 카드 첫 프레임, Submagic 스타일 단어 강조 자막, 인스타 UI 안전 영역 | ffmpeg + ASS | 없음 |
+| 게시 | 리얼스 업로드 + AI 라벨 + `instagram/log.md` 기록 | 인스타 **공식** Graph API | 인스타만 |
 
-### 원본을 그대로 올리지 않는 이유
-원본 영상이나 음성은 결과물에 들어가지 않습니다. GPT가 **왜 터졌는지**(훅 유형, 전개 구조, 감정 트리거)를 분석하고,
-그 패턴으로 **새 한국어 대본**을 씁니다. 재업로드나 번역 더빙은 저작권 침해이고, 인스타의 "비오리지널 콘텐츠" 정책에 걸려
-도달이 크게 줄어듭니다.
+전체 순서는 [`.claude/skills/reel-daily/SKILL.md`](.claude/skills/reel-daily/SKILL.md). Claude Code 에서
+"오늘 릴스 만들어" 라고 하면 이 스킬이 돈다.
+
+## 지켜지는 규칙 (스킬에서 온 것)
+- **공식만 빌린다.** 원본 문장·사연·수치 복사와 번역 금지. 원본 영상은 분석 후 삭제.
+- **사실을 지어내지 않는다.** `{{placeholder}}` 가 남은 대본은 빌드가 거부.
+- **훅 3초 이내, 비트 4초 이내, 마지막 줄이 훅으로 루프**: 실제 합성 음성 길이로 검사.
+- **해시태그 5개 상한** (2025-12-18 변경), 캡션 요청은 하나.
+- **리서치는 크롤링이 아니다**: 계정 12개, 계정당 40개 상한, 요청 사이 대기, 주 1회.
+  인스타는 로그인 없이 조회수를 볼 수 없어서 스킬 문서대로 TikTok/YouTube Shorts 공개 데이터만 쓴다.
+- **AI 표기**: Supertonic 라이선스(OpenRAIL-M)가 기계 생성 표기를 요구해서, 캡션 문구와 인스타 'AI 정보' 라벨이 항상 붙는다.
+
+## 한국어 대응 (스킬 도구는 영어 정규식 기반)
+- `hookscore.py`: 각 훅의 **영어 직역(gloss_en)** 으로 채점. 참조 원본 훅은 원래 영어라 그대로.
+- `beats.py`(wpm 추정) 대신 실제 합성 음성의 길이로 타이밍 검사.
+- `caption.py` 는 한글 해시태그·숫자를 못 읽어서, 같은 검사 항목을 `reels/skilltools.py` 에 한국어로 구현.
+- `humanize.py` 의 보이지 않는 문자·타이포 정리는 언어와 무관해서 그대로 사용.
 
 ## 설치
-
 ```bash
 pip install -r requirements.txt
-sudo apt-get install -y ffmpeg fonts-noto-cjk   # macOS: brew install ffmpeg && 폰트 설치
-cp .env.example .env                            # 키 채우기
-python -m reels check                           # 설정 점검 (무료)
+sudo apt-get install -y ffmpeg fonts-noto-cjk
+ln -sfn "$PWD/instagram" ~/.claude/instagram   # 스킬들이 voice.md, swipe.md, log.md 를 여기서 읽음
+python -m reels check
+```
+첫 실행 때 Supertonic 모델(약 400MB)과 Whisper small(약 460MB)을 Hugging Face 에서 한 번 받는다.
+
+## 명령
+```bash
+python -m reels research          # /ig-viral → instagram/swipe.md (config/accounts.json 의 계정들)
+python -m reels next              # 오늘의 참조 + 작업 폴더
+python -m reels build output/<폴더> # plan.json (Claude 작성) → 채점 → 음성 → 렌더 → 리포트
+python -m reels publish output/<폴더>
 ```
 
-### 키 발급
-- **Apify**: console.apify.com, Settings, API & Integrations
-- **OpenAI**: platform.openai.com, API keys
-- **ElevenLabs**: elevenlabs.io, Settings, API Keys. 한국어 음성은 Voice Library에서 "Korean"으로 검색해 Voice ID를 복사합니다.
-  상업적 이용은 유료 플랜(Starter 이상)이 필요합니다.
-- **Pexels**: pexels.com/api (무료)
-- **Instagram** (무료지만 설정 단계가 많습니다)
-  1. 인스타 계정을 **비즈니스 또는 크리에이터**로 전환하고 **페이스북 페이지에 연결**합니다.
-  2. developers.facebook.com에서 앱을 만듭니다(유형: 비즈니스). Instagram 제품의 **Facebook 로그인** 방식을 추가합니다.
-  3. Graph API Explorer에서 `instagram_basic`, `instagram_content_publish`, `pages_read_engagement`, `pages_show_list` 권한으로 토큰을 받고, **장기 토큰(60일)으로 교환**합니다.
-     페이지 토큰을 쓰면 만료되지 않게 만들 수 있습니다.
-  4. `GET /me/accounts?fields=instagram_business_account`로 `IG_USER_ID`(17841...)를 확인합니다.
+## 설정
+- `config/accounts.json`: /ig-viral 대상 계정. 직접 경쟁 4, 인접 분야 4, 큰 계정 2~4. **내 계정 규모의 10배 이내**가 따라 하기 좋다.
+- `instagram/voice.md`: 채널 목소리. 모든 스킬이 읽는다. 지금은 가정으로 채운 첫 버전.
+- `assets/broll/`: 직접 찍은 세로 클립 (파일명 = 키워드). `assets/music/`: 저작권 문제없는 배경음악.
+- `.env`: `IG_USER_ID`, `IG_ACCESS_TOKEN` (게시할 때만). 발급은 Facebook 로그인 방식(graph.facebook.com),
+  권한 `instagram_basic`, `instagram_content_publish`, `pages_read_engagement`.
 
-  > 로컬 파일을 바로 올리는 resumable 업로드는 **Facebook 로그인 방식(graph.facebook.com)에서만** 지원됩니다.
-  > Instagram 로그인 방식(graph.instagram.com)은 공개 URL에 영상을 호스팅해야 해서 이 프로젝트에서는 쓰지 않습니다.
-
-## 사용법
-
+## 테스트
 ```bash
-python -m reels discover                 # 바이럴 후보 랭킹만 보기 (Apify 크레딧 사용)
-python -m reels run --no-upload          # 발굴 → 제작만 (output/<시간>/final.mp4)
-python -m reels upload output/<폴더>      # 확인 후 업로드
-python -m reels run                      # 발굴 → 제작 → 업로드 전부 자동
-python -m reels run --url https://www.tiktok.com/@x/video/123   # 특정 영상을 참조해서 제작
-```
-
-결과 폴더에는 `final.mp4`, `plan.json`(바이럴 분석, 대본, 캡션), `transcript.txt`, `subs.ass`, 원본 정보가 남습니다.
-이미 쓴 원본과 게시 이력은 `data/state.json`에 쌓여서 같은 영상을 두 번 참조하지 않습니다.
-
-### 채널 주제와 소스 바꾸기: `config/sources.json`
-- `niche`: GPT가 대본을 쓸 때 맞출 채널 콘셉트
-- `sources`: Apify 액터와 입력값 (해시태그, 참고할 해외 계정). 입력 형식은 각 액터 페이지의 Input 탭과 같습니다.
-- `filters`: 최소 조회수, 길이, 최근 N일
-
-순위 점수는 `조회수 × (1 + 10 × 참여율)`입니다. 참여율은 (좋아요 + 댓글×2 + 공유×3) / 조회수로 계산합니다.
-
-### 배경음악
-`assets/music/`에 저작권 문제 없는 mp3를 넣으면 릴스마다 하나를 랜덤으로 깔아줍니다(볼륨 `MUSIC_VOLUME`).
-인스타 인기 음원은 API로 붙일 수 없어서, 트렌딩 사운드를 쓰려면 앱에서 직접 올려야 합니다.
-
-## 매일 자동 실행 (GitHub Actions)
-1. 저장소 Settings, Secrets and variables, Actions에 `.env`의 7개 키를 같은 이름으로 등록합니다.
-2. `.github/workflows/reels.yml`이 **기본 브랜치에 있어야** cron이 돕니다(기본: 매일 19:43 KST).
-3. Actions 탭, daily-reel, Run workflow로 수동 실행할 수도 있습니다(URL 지정이나 업로드 끄기 가능).
-4. 만든 영상은 실행 결과의 Artifacts에서 14일간 내려받을 수 있습니다.
-
-## 비용 감각 (릴스 1개)
-- Apify TikTok 스크레이퍼: 결과 60개에 약 $0.1~0.3 (무료 크레딧 내)
-- Whisper + GPT: 약 $0.01~0.03
-- ElevenLabs: 약 250자, Starter($5/월, 3만 자)면 한 달에 100개 이상
-- 나머지 무료
-
-## 개발
-```bash
-python -m pytest -q      # 유료 API 호출 없는 단위 테스트 + ffmpeg 렌더 스모크 테스트
+python -m pytest -q    # 외부 API 없이, 설치된 스킬 도구를 실제로 호출
 ```

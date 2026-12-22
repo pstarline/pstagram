@@ -1,100 +1,116 @@
-"""유료 API 를 부르지 않는 단위 테스트 + ffmpeg 렌더 스모크 테스트."""
+"""외부 API·모델 다운로드 없이 도는 테스트 (ffmpeg 렌더 스모크 포함)."""
 import shutil
 import subprocess
-from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
-from reels import analyze, captions, discover, render, voice
+from reels import build, captions, render, research, skilltools, tts
 from reels.media import duration
 
 
-# ── discover ──────────────────────────────────────
-TIKTOK_ITEM = {
-    "id": "735", "text": "Stop doing this every morning", "webVideoUrl": "https://www.tiktok.com/@a/video/735",
-    "playCount": 2_000_000, "diggCount": 150_000, "shareCount": 20_000, "commentCount": 3000,
-    "videoMeta": {"duration": 32}, "createTimeISO": "2026-12-10T10:00:00.000Z",
-}
-IG_ITEM = {
-    "shortCode": "Cxyz", "url": "https://www.instagram.com/reel/Cxyz/", "caption": "3 habits",
-    "videoPlayCount": 900_000, "likesCount": 40_000, "commentsCount": 800, "videoDuration": 21.5,
-    "videoUrl": "https://cdn.example/v.mp4", "timestamp": "2026-12-15T00:00:00.000Z", "type": "Video",
-}
+# ── research: outlier multiple (/ig-viral) ─────────
+def test_outliers_rank_by_account_median():
+    entries = [{"view_count": v, "duration": 30, "url": f"https://www.tiktok.com/@a/video/{i}", "title": "t"}
+               for i, v in enumerate([1000, 1200, 900, 1100, 50_000, 800])]
+    entries.append({"view_count": 99_999, "duration": 600, "url": "u-long", "title": "too long"})
+    reels = research.outliers(entries, "a", "tiktok", None)
+    assert all(r.median == 1100 for r in reels)
+    top = max(reels, key=lambda r: r.outlier)
+    assert top.views == 50_000 and top.outlier == pytest.approx(45.45, abs=0.01)
+    assert all(r.url != "u-long" for r in reels)
+    assert research.outliers(entries[:3], "a", "tiktok", None) == []  # 표본 5개 미만
 
 
-def test_normalize_tiktok_and_instagram():
-    t = discover.normalize(TIKTOK_ITEM)
-    assert (t.platform, t.views, t.likes, t.duration) == ("tiktok", 2_000_000, 150_000, 32.0)
-    i = discover.normalize(IG_ITEM)
-    assert (i.platform, i.id, i.views, i.video_url) == ("instagram", "Cxyz", 900_000, "https://cdn.example/v.mp4")
-    assert discover.normalize({"url": "https://www.instagram.com/p/x/", "type": "Image"}) is None
-    assert discover.normalize({"error": "blocked"}) is None
+def test_write_tsv_is_readable_by_swipe(tmp_path):
+    r = research.Reel("@a", "tiktok", "https://x/1", 50_000, 1_100, 45.45, 30.0, "t",
+                      hook="Nobody tells you\tthis", followers=None)
+    p = tmp_path / "c.tsv"
+    research.write_tsv([r], p)
+    head, row = p.read_text().splitlines()
+    assert head.split("\t")[:5] == ["account", "followers", "median", "views", "hook"]
+    assert row.split("\t")[4] == "Nobody tells you this"
 
 
-def test_rank_filters_and_dedupes():
-    now = datetime(2026, 12, 20, tzinfo=timezone.utc)
-    t, i = discover.normalize(TIKTOK_ITEM), discover.normalize(IG_ITEM)
-    old = discover.normalize({**TIKTOK_ITEM, "id": "1", "createTimeISO": "2025-01-01T00:00:00Z"})
-    long = discover.normalize({**TIKTOK_ITEM, "id": "2", "videoMeta": {"duration": 300}})
-    out = discover.rank([i, t, t, old, long], {"min_views": 100_000, "max_age_days": 30}, set(), now)
-    assert [c.id for c in out] == ["735", "Cxyz"]
-    out = discover.rank([i, t], {}, {"tiktok:735"}, now)
-    assert [c.id for c in out] == ["Cxyz"]
+# ── tts alignment ────────────────────────────────
+def test_align_words_uses_whisper_when_counts_match():
+    heard = [tts.Word("기다리지", 0.1, 0.6), tts.Word("마세요.", 0.6, 1.2)]
+    out = tts.align_words("기다리지 마세요.", heard, 1.4)
+    assert [(w.text, w.start) for w in out] == [("기다리지", 0.1), ("마세요.", 0.6)]
 
 
-# ── voice timing ─────────────────────────────────
-SEGS = [{"text": "아침에 이거 하지 마세요.", "broll_query": "a"}, {"text": "진짜 손해예요!", "broll_query": "b"}]
+def test_align_words_proportional_fallback():
+    out = tts.align_words("가나 다라마바", [tts.Word("x", 0.0, 3.0)], 3.0)
+    assert out[0].end == pytest.approx(1.0) and out[1].end == pytest.approx(3.0)
 
 
-def fake_alignment(text, per=0.1):
-    return {"characters": list(text),
-            "character_start_times_seconds": [k * per for k in range(len(text))],
-            "character_end_times_seconds": [(k + 1) * per for k in range(len(text))]}
-
-
-def test_words_and_segment_bounds():
-    text, offsets = voice.join_segments(SEGS)
-    assert text == "아침에 이거 하지 마세요. 진짜 손해예요!"
-    assert offsets == [0, len(SEGS[0]["text"]) + 1]
-    times = voice.char_times(text, fake_alignment(text), 99)
-    words = voice.words_from_times(text, times)
-    assert [w.text for w in words] == ["아침에", "이거", "하지", "마세요.", "진짜", "손해예요!"]
-    assert words[1].start == pytest.approx(0.4) and words[1].end == pytest.approx(0.6)
-    total = len(text) * 0.1
-    b = voice.segment_bounds(offsets, times, total)
-    assert b[0][0] == 0 and b[0][1] == pytest.approx(offsets[1] * 0.1)
-    assert b[1][1] == pytest.approx(total + 0.35)
-
-
-def test_char_times_fallback_when_alignment_mismatch():
-    times = voice.char_times("abcd", {"characters": ["x"]}, 4.0)
-    assert times == [(0, 1), (1, 2), (2, 3), (3, 4)]
+def test_similarity_ignores_punctuation():
+    assert tts.similarity("오늘 십 분.", "오늘 십 분") == 1.0
 
 
 # ── captions ─────────────────────────────────────
-def test_chunking_and_ass():
-    text, _ = voice.join_segments(SEGS)
-    words = voice.words_from_times(text, voice.char_times(text, fake_alignment(text), 0))
-    chunks = captions.chunk_words(words)
-    assert [[w.text for w in c] for c in chunks] == [["아침에", "이거"], ["하지", "마세요."], ["진짜", "손해예요!"]]
-    ass = captions.build_ass(words, "Noto Sans CJK KR", "아침 루틴{주의}")
-    assert "Style: Cap,Noto Sans CJK KR" in ass
-    assert "아침 루틴(주의)" in ass  # 중괄호 이스케이프
-    dialogues = [l for l in ass.splitlines() if l.startswith("Dialogue: 0,")]
-    assert len(dialogues) == len(words)
-    assert "마세요." not in ass and "마세요" in ass  # 마침표 제거
-    assert captions.ts(61.234) == "0:01:01.23"
+def W(t, s, e):
+    return tts.Word(t, s, e)
 
 
-def test_clean_plan_and_caption():
-    plan = analyze.clean_plan({"segments": [{"text": " 안녕  하세요 ", "broll_query": ""}, {"text": "", "broll_query": "x"}],
-                               "hashtags": ["#생산성", "아침 루틴"], "caption": "캡션"})
-    assert plan["segments"] == [{"text": "안녕 하세요", "broll_query": "abstract background"}]
-    assert analyze.full_caption(plan) == "캡션\n\n#생산성 #아침루틴"
+def test_chunking_and_ass_layers():
+    words = [W("아침에", 0, .4), W("이거", .4, .7), W("하지", .7, 1), W("마세요.", 1, 1.5), W("진짜", 1.6, 2)]
+    assert [[w.text for w in c] for c in captions.chunk_words(words)] == [["아침에", "이거"], ["하지", "마세요."], ["진짜"]]
+    ass = captions.build_ass(words, "Noto Sans CJK KR", [(0, 1.5, "훅{카드}"), (1.5, 2.5, "둘째 카드")])
+    assert "Dialogue: 1,0:00:00.00,0:00:01.50,Hook,,0,0,0,,훅(카드)" in ass
+    assert ",Card,," in ass
+    assert len([l for l in ass.splitlines() if l.startswith("Dialogue: 0,")]) == len(words)
+    assert "마세요." not in ass
+    assert f",{captions.SAFE_RIGHT}," in ass  # 오른쪽 안전 영역
 
 
-# ── render smoke test (ffmpeg 필요, 네트워크/유료 API 불필요) ──
+# ── build: plan 검수 / 컷 분할 / 체크 ─────────────
+def plan(**kw):
+    p = {"hooks": [{"gloss_en": "a"}] * 3,
+         "beats": [{"text": "기다리지 마세요.", "onscreen": "오늘 10분"}, {"text": "둘째."}, {"text": "오늘 마세요."}],
+         "hashtags": ["a", "b"]}
+    p.update(kw)
+    return p
+
+
+def test_validate_rules():
+    assert build.validate(plan()) == []
+    errs = build.validate(plan(beats=[{"text": "3개만", "onscreen": "일 이 삼 사 오 육 칠"}, {"text": "{{숫자}}"},
+                                      {"text": "x"}], hashtags=list("abcdef"), hooks=[]))
+    joined = " ".join(errs)
+    for needle in ("숫자 기호", "6단어", "placeholder", "해시태그", "훅 후보"):
+        assert needle in joined
+
+
+def test_shots_split_long_beats_and_checks():
+    beats = [tts.Beat(0, "기다리지 마세요", 0, 3.4, [], "", 1.0), tts.Beat(1, "중간", 3.5, 9.0, [], "", 0.5),
+             tts.Beat(2, "마세요 그러니까", 9.1, 11.0, [], "", 1.0)]
+    shots = build.shots_for(beats, 11.4)
+    assert [k for k, _, _ in shots] == [0, 1, 1, 2]
+    assert shots[0][1] == 0 and shots[-1][2] == 11.4
+    notes = " ".join(build.checks({}, beats, 11.4))
+    assert "훅이 3.4s" in notes and "발음 의심" in notes and "길이" in notes and "루프 없음" not in notes
+
+
+# ── skill tools 래퍼 (설치된 instagram-agent-skill 을 실제로 호출) ──
+def test_hookscore_wrapper_single_and_many():
+    one = skilltools.hookscore(["Stop waiting. Ten minutes today is enough."])
+    assert one[0]["verdict"] == "STRONG"
+    many = skilltools.hookscore(["Hey guys, today I want to talk", "I lost $18,000 on one missing contract."])
+    assert many[0]["score"] < many[1]["score"]
+
+
+def test_humanize_strips_invisible_and_em_dash():
+    text, _ = skilltools.humanize("오늘\u200b 십 분 — 그거면 돼요")
+    assert "\u200b" not in text and "—" not in text
+
+
+def test_caption_lint_ko():
+    res = {k: s for s, k, _ in skilltools.caption_lint_ko("오늘 10분만 해보세요.\n\n댓글에 적어 주세요.", ["a"] * 6)}
+    assert res["HASHTAGS"] == "FAIL" and res["HOOK IS CONCRETE"] == "PASS" and res["ONE ASK"] == "PASS"
+
+
+# ── render smoke test ─────────────────────────────
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg 없음")
 def test_render_smoke(tmp_path: Path):
     def gen(args, name):
@@ -102,13 +118,9 @@ def test_render_smoke(tmp_path: Path):
         return tmp_path / name
     clips = [gen(["-f", "lavfi", "-i", "testsrc2=size=720x1280:rate=25", "-t", "1.5"], "c0.mp4"),
              gen(["-f", "lavfi", "-i", "mandelbrot=size=1280x720:rate=30", "-t", "4"], "c1.mp4")]
-    text, offsets = voice.join_segments(SEGS)
-    total = len(text) * 0.1
-    voice_path = gen(["-f", "lavfi", "-i", f"sine=frequency=300:duration={total}", "-c:a", "libmp3lame"], "voice.mp3")
-    times = voice.char_times(text, fake_alignment(text), total)
-    words = voice.words_from_times(text, times)
-    bounds = voice.segment_bounds(offsets, times, duration(voice_path))
-    (tmp_path / "subs.ass").write_text(captions.build_ass(words, "Noto Sans CJK KR", "테스트 훅"), encoding="utf-8")
-    out = render.render(tmp_path, clips, bounds, voice_path, "subs.ass", "", None, 0.1)
-    assert out.exists()
-    assert duration(out) == pytest.approx(bounds[-1][1], abs=0.15)
+    voice = gen(["-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-ar", "44100"], "voice.wav")
+    words = [W("오늘", 0.1, 0.6), W("십", 0.6, 0.9), W("분.", 0.9, 1.3), W("시작", 1.6, 2.4)]
+    (tmp_path / "subs.ass").write_text(captions.build_ass(words, "Noto Sans CJK KR", [(0, 1.5, "훅")]),
+                                       encoding="utf-8")
+    out = render.render(tmp_path, clips, [(0, 1.5), (1.5, 3.2)], voice, "subs.ass", "", None, 0.1)
+    assert duration(out) == pytest.approx(3.2, abs=0.15)
