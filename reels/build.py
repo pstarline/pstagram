@@ -118,8 +118,19 @@ def build(cfg: Config, work: Path) -> dict:
     voice_path, beats = tts.synth_beats(texts, work, voice=plan.get("voice", "F1"), speed=speeds)
     total = beats[-1].end + TAIL
 
-    # 2) 자막 + 화면 카드
     words = [w for b in beats for w in b.words]
+    music = render.pick_music(cfg.music_dir)
+    if plan.get("scene"):
+        # 모션그래픽 장면 (고정 카메라 캐릭터 비교 포맷): 화면·텍스트·자막을 한 번에 그린다
+        from . import motion
+        motion.render(work, plan, beats, words, voice_path, total, music, cfg.music_volume)
+    else:
+        _render_broll(cfg, work, plan, beats, words, voice_path, total, music)
+    return _finish(work, plan, beats, total, music)
+
+
+def _render_broll(cfg, work, plan, beats, words, voice_path, total, music):
+    # 2) 자막 + 화면 카드
     cards = []
     for k, (b, pb) in enumerate(zip(beats, plan["beats"])):
         s = 0.0 if k == 0 else b.start
@@ -135,10 +146,11 @@ def build(cfg: Config, work: Path) -> dict:
         plan["beats"][k].setdefault("visual_sources", []).append(sb.get("visual_source"))
 
     # 4) 렌더
-    music = render.pick_music(cfg.music_dir)
     render.render(work, clips, [(s, e) for _, s, e in shots], voice_path, "subs.ass",
                   cfg.font_dir, music, cfg.music_volume)
 
+
+def _finish(work, plan, beats, total, music):
     # 5) 캡션: 스킬 humanizer 로 정리 + 한국어 린트 + AI 표기 (Supertonic 라이선스 의무)
     clean, report = skilltools.humanize(plan.get("caption", ""))
     tags = [h.lstrip("#").replace(" ", "") for h in plan.get("hashtags", [])][: skilltools.HASHTAG_CAP]

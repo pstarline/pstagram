@@ -4,3 +4,4 @@ yt-dlp>=2025.1.1
 supertonic>=1.3        # 로컬 한국어 TTS (Supertone, OpenRAIL-M: AI 생성 표기 의무)
 faster-whisper>=1.1    # 로컬 전사/단어 타이밍
 numpy
+pycairo
