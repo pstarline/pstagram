@@ -41,7 +41,8 @@ def render_3d(work: Path, plan: dict, beats: list[Beat], total: float, samples: 
     sc = plan["scene3d"]
     out = work / "frames3d"
     job = {"scene_v": SCENE_VERSION, "out": str(out), "fps": FPS_3D, "total": total, "res": [540, 960], "samples": samples,
-           "events": events_from(plan, beats), "items": sc["items"]}
+           "events": events_from(plan, beats),
+           "items": [{"kind": i["kind"], "ghost": i.get("ghost")} for i in sc["items"]]}  # 라벨은 2D 라서 제외
     jp = work / "scene3d.json"
     old = json.loads(jp.read_text()) if jp.exists() else None
     if _key(old) != _key(job) and out.exists():  # 타이밍이 (0.1초 넘게) 바뀌면 프레임 다시
@@ -127,7 +128,7 @@ def render(work: Path, plan: dict, beats: list[Beat], words: list[Word], voice: 
         c.restore()
 
         # 오른쪽 빈 벽에 고정 라벨: 물건 목록(현재 것은 금색) → '되고 싶었던 나'
-        LX, LY = 560, 790
+        LX, LY = 625, 800
         if t_ghost is None or t < t_ghost:
             shown = [i for i, s_ in sorted(item_ev.items()) if s_ <= t]
             for rank, i in enumerate(reversed(shown)):
@@ -140,13 +141,11 @@ def render(work: Path, plan: dict, beats: list[Beat], words: list[Word], voice: 
                 text(c, items[i].get("label", ""), 0, 0, 54 if cur else 42, rgb=GOLD if cur else (1, 1, 1),
                      anchor="left", alpha=1.0 if cur else 0.7)
                 c.restore()
-        elif t_let is None or t < t_let + 2.8:
+        elif t_let is None or t < t_let + 2.6:
+            # 유령 머리 위 라벨 (유령을 따라 움직임)
             pop = max(0.01, ease_out_back((t - t_ghost - 0.3) / 0.35)) if t > t_ghost + 0.3 else 0.01
-            c.save()
-            c.translate(LX, LY)
-            c.scale(pop, pop)
-            text(c, "← " + sc.get("ghost_label", "되고 싶었던 나"), 0, 0, 56, rgb=GOLD, anchor="left")
-            c.restore()
+            gx, gy = a["ghosts"][0][0] * W, a["ghosts"][0][1] * H
+            _label(c, gx, max(gy, 425), sc.get("ghost_label", "되고 싶었던 나"), pop=pop, size=46)
 
         draw_subtitle(c, t, chunks, y=1440)
         surf.flush()
