@@ -124,3 +124,13 @@ def test_render_smoke(tmp_path: Path):
                                        encoding="utf-8")
     out = render.render(tmp_path, clips, [(0, 1.5), (1.5, 3.2)], voice, "subs.ass", "", None, 0.1)
     assert duration(out) == pytest.approx(3.2, abs=0.15)
+
+
+def test_motion3d_events_from_beats():
+    from reels.motion3d import events_from
+    from reels.tts import Beat
+    plan = {"beats": [{"act": "hold"}, {"act": "putback"}, {"act": "item", "item": 1}, {"text": "no act"}]}
+    beats = [Beat(i, "x", i * 2.0, i * 2.0 + 1.5, [], "", 1.0) for i in range(4)]
+    ev = events_from(plan, beats)
+    assert [e["act"] for e in ev] == ["hold", "putback", "item"]
+    assert ev[0]["t"] == 0.0 and ev[1]["t"] == 2.0 and ev[2]["item"] == 1

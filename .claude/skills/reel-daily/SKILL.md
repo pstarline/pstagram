@@ -101,7 +101,15 @@ python -m reels publish output/<폴더>
 마지막에 /ig-reel 의 REEL READY 블록 형식으로: 참조한 원본(계정, 배수, 공식), 고른 훅과 점수,
 길이, WARN 처리 내역, 게시 링크 또는 미게시 사유.
 
-## 화면: 모션그래픽 장면 (기본)
+## 화면: Blender 3D 장면 (기본)
+plan.json 에 `scene3d` 를 넣으면 `reels/scene3d.py`(Blender, Cycles CPU, 로컬)가 장면을 렌더하고
+`reels/motion3d.py` 가 고정 제목·물건/유령 라벨·자막을 얹는다. 고정 카메라, 어두운 타일 벽, 반사 바닥,
+흰 클레이 캐릭터. 비트마다 `act` 를 단다: hold → putback → item(item: 0~2) ×3 → ghosts → reach → letgo → loop.
+- `scene3d.items`: 물건 3개 `{"kind": "book|shoe|diary", "ghost": "read|run|write", "label", "ghost_label"}`.
+- 렌더 시간: 30초 영상 약 40분 (15fps 렌더, 30fps 출력). 타이밍(음성)이 바뀌면 프레임을 다시 렌더한다.
+- 새 주제가 이 장면(물건/미련/되고 싶었던 나)에 안 맞으면, 같은 부품(Figure, 포즈, 물건)으로 새 장면 함수를 만든다.
+
+## 화면: 2D 모션그래픽 장면 (예전)
 plan.json 에 `scene` 을 넣으면 `reels/motion.py` 가 그린다. 고정 카메라, 어두운 타일 벽, 흰 클레이 캐릭터 둘의 대비,
 상단 고정 제목 + 큰 진행 카운터, 캐릭터 위 노란 숫자 라벨, 하단 한 줄 자막. 배경은 움직이지 않는다.
 - `title`: 훅을 압축한 고정 제목 (14자 안팎). `counter`: `"{n}일째"` 같은 형식. `days`: 비트별 카운터 숫자.

@@ -120,7 +120,11 @@ def build(cfg: Config, work: Path) -> dict:
 
     words = [w for b in beats for w in b.words]
     music = render.pick_music(cfg.music_dir)
-    if plan.get("scene"):
+    if plan.get("scene3d"):
+        # Blender 3D 장면 + 2D 오버레이 (reels/scene3d.py, reels/motion3d.py)
+        from . import motion3d
+        motion3d.render(work, plan, beats, words, voice_path, total, music, cfg.music_volume)
+    elif plan.get("scene"):
         # 모션그래픽 장면 (고정 카메라 캐릭터 비교 포맷): 화면·텍스트·자막을 한 번에 그린다
         from . import motion
         motion.render(work, plan, beats, words, voice_path, total, music, cfg.music_volume)

@@ -5,3 +5,4 @@ supertonic>=1.3        # 로컬 한국어 TTS (Supertone, OpenRAIL-M: AI 생성 
 faster-whisper>=1.1    # 로컬 전사/단어 타이밍
 numpy
 pycairo
+bpy  # Blender 3D 장면 (reels/scene3d.py), Python 3.13

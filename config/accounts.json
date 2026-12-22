@@ -1,11 +1,58 @@
 {
   "_comment": "/ig-viral 1단계: 6~12개 계정. 직접 경쟁 4 + 인접 분야 4 + 훨씬 큰 계정 2~4 (포맷 참고용). 내 계정 규모의 10배 이내가 가장 따라 하기 좋다. platform: tiktok | youtube",
-  "per_account": 30,
+  "per_account": 40,
   "min_outlier": 3.0,
-  "transcribe_top": 10,
+  "transcribe_top": 15,
   "accounts": [
-    {"platform": "tiktok", "handle": "melrobbins", "group": "outsized"},
-    {"platform": "tiktok", "handle": "jayshetty", "group": "outsized"},
-    {"platform": "tiktok", "handle": "garyvee", "group": "outsized"}
+    {
+      "platform": "tiktok",
+      "handle": "aliabdaal",
+      "group": "direct"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "thedankoe",
+      "group": "direct"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "tomfrankly",
+      "group": "direct"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "theminimalists",
+      "group": "direct"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "therapyjeff",
+      "group": "adjacent"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "drjulie",
+      "group": "adjacent"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "simonsinek",
+      "group": "adjacent"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "hubermanlab",
+      "group": "outsized"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "melrobbins",
+      "group": "outsized"
+    },
+    {
+      "platform": "tiktok",
+      "handle": "jayshetty",
+      "group": "outsized"
+    }
   ]
 }

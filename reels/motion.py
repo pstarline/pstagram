@@ -346,7 +346,7 @@ def draw_label(c, x, y_bottom, value, label, alpha=1.0, pop=1.0):
     c.restore()
 
 
-def draw_subtitle(c, t, chunks):
+def draw_subtitle(c, t, chunks, y=1425):
     for ch in chunks:
         if ch[0].start - 0.05 <= t < ch[-1].end + 0.25:
             cx = (W - SAFE_RIGHT + 70) / 2  # 오른쪽 액션 버튼 영역을 피한 중앙
@@ -356,7 +356,6 @@ def draw_subtitle(c, t, chunks):
             c.set_font_size(size)
             total = c.text_extents(" ".join(parts)).x_advance
             x = cx - total / 2
-            y = 1425
             # 반투명 바
             c.set_source_rgba(0, 0, 0, 0.45)
             pad = 22

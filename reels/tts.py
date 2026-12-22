@@ -8,6 +8,7 @@ from __future__ import annotations
 import difflib
 import logging
 import re
+import json
 import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
@@ -109,8 +110,15 @@ def synth_beats(texts: list[str], work: Path, voice: str = "F1", speed: float | 
     speeds = speed if isinstance(speed, list) else [speed] * len(texts)
     for i, text in enumerate(texts):
         p = work / f"beat_{i}.wav"
-        best = None
-        for sp in (speeds[i], speeds[i] * 0.95):
+        meta = work / f"beat_{i}.json"
+        key = {"text": text, "speed": speeds[i], "voice": voice, "model": model}
+        cached = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() and p.exists() else None
+        if cached and cached.get("key") == key:
+            # 같은 문장은 다시 합성하지 않는다: 합성 결과가 매번 조금씩 달라서 3D 렌더 캐시가 깨지기 때문
+            best = (cached["match"], cached["heard_text"], [Word(*w) for w in cached["heard"]], p.read_bytes())
+        else:
+            best = None
+        for sp in (() if best else (speeds[i], speeds[i] * 0.95)):
             wav, _ = tts.synthesize(text, style, lang=lang, speed=sp, total_steps=8, silence_duration=0.0)
             tts.save_audio(wav, str(p))
             heard_text, heard = transcribe(p, lang, whisper_model)
@@ -121,6 +129,9 @@ def synth_beats(texts: list[str], work: Path, voice: str = "F1", speed: float | 
                 break
         m, heard_text, heard, data = best
         p.write_bytes(data)
+        meta.write_text(json.dumps({"key": key, "match": m, "heard_text": heard_text,
+                                    "heard": [[w.text, w.start, w.end] for w in heard]}, ensure_ascii=False),
+                        encoding="utf-8")
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                                     "-of", "csv=p=0", str(p)], capture_output=True, text=True).stdout)
         words = [Word(w.text, w.start + t, w.end + t) for w in align_words(text, heard, dur)]
