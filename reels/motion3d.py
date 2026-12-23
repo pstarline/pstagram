@@ -18,7 +18,7 @@ from .motion import GOLD, SAFE_RIGHT, W, H, ease_out_back, ease_out_cubic, draw_
 from .tts import Beat, Word
 
 FPS_OUT, FPS_3D = 30, 15
-SCENE_VERSION = 2  # reels/scene3d.py 의 장면을 바꾸면 올린다 (예전 프레임 무효화)
+SCENE_VERSION = 3  # reels/scene3d.py 의 장면을 바꾸면 올린다 (예전 프레임 무효화)
 ROOT = Path(__file__).resolve().parent.parent
 
 

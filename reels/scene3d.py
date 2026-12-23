@@ -35,11 +35,12 @@ POSES = {
     "look": dict(BASE, neck=(-14, 6), l_sh=(0, 18), r_sh=(0, -18), l_el=(0, 10), r_el=(0, -10)),
     "drop": dict(BASE, spine=(0, -4), neck=(16, -14), r_sh=(-10, -70), r_el=(0, 30), l_sh=(0, 10)),
     # 물건을 품에 끌어안기
-    "hug": dict(BASE, neck=(12, 0), l_sh=(-62, 22), l_el=(-35, -75), r_sh=(-62, -22), r_el=(-35, 75)),
+    # 팔뚝을 앞으로 내밀어 그 위에 물건을 받쳐 든다 (팔이 물건을 뚫지 않게)
+    "hug": dict(BASE, spine=(-3, 0), neck=(-6, 0), l_sh=(-16, 2), l_el=(-74, 0), r_sh=(-16, -2), r_el=(-74, 0)),
     # 끌어안은 채 왼손을 뒤쪽 유령에게 뻗기 (몸은 왼쪽으로 돌아 있음)
-    "reach": dict(BASE, neck=(-6, 0), l_sh=(-85, 10), l_el=(-5, 0), r_sh=(-62, -22), r_el=(-35, 75)),
+    "reach": dict(BASE, spine=(-3, 0), neck=(-6, 0), l_sh=(-80, 8), l_el=(-8, 0), r_sh=(-16, -2), r_el=(-74, 0)),
     # 두 팔을 상자 쪽으로 내밀어 내려놓기
-    "give": dict(BASE, spine=(0, -8), neck=(14, -10), l_sh=(-30, -55), l_el=(0, -10), r_sh=(-30, -70), r_el=(0, -8)),
+    "give": dict(BASE, spine=(-2, -6), neck=(-4, -10), l_sh=(-62, -32), l_el=(-12, 0), r_sh=(-62, -40), r_el=(-12, 0)),
     # 유령: 가슴 펴고 선 당당한 자세
     "proud": dict(BASE, spine=(-4, 0), neck=(-8, 0), l_sh=(0, 28), l_el=(0, -50), r_sh=(0, -28), r_el=(0, 50)),
     "open": dict(BASE, neck=(-6, 0), l_sh=(0, 40), l_el=(0, 20), r_sh=(0, -40), r_el=(0, -20)),
@@ -120,46 +121,81 @@ def smooth(o):
     return o
 
 
-def segment(name, parent, length, radius, m, up=False):
-    """parent 관절에서 아래(-Z, up 이면 +Z)로 뻗는 캡슐. 끝 관절 empty 를 돌려준다."""
+class Family:
+    """메타볼 한 덩어리. 같은 family 의 원소들은 점토처럼 녹아 붙어서 관절 이음새가 없는 한 몸이 된다."""
+    def __init__(self, name, m):
+        self.name, self.m, self.n = name, m, 0
+
+    def obj(self, parent, loc):
+        mb = bpy.data.metaballs.new(f"{self.name}_d{self.n}")
+        mb.resolution, mb.render_resolution, mb.threshold = 0.05, 0.022, 0.6
+        oname = self.name if self.n == 0 else f"{self.name}.{self.n:03d}"
+        o = bpy.data.objects.new(oname, mb)
+        bpy.context.collection.objects.link(o)
+        if self.n == 0:
+            o.data.materials.append(self.m)
+        o.parent, o.location = parent, loc
+        self.n += 1
+        return o, mb
+
+    def capsule(self, parent, a, b, radius):
+        a, b = mathutils.Vector(a), mathutils.Vector(b)
+        o, mb = self.obj(parent, (a + b) / 2)
+        e = mb.elements.new(type="CAPSULE")
+        e.size_x = max((b - a).length / 2, 1e-3)
+        e.radius = radius
+        e.stiffness = 2.6
+        e.rotation = mathutils.Vector((1, 0, 0)).rotation_difference(b - a)  # 캡슐 X축 → a→b 방향
+        return o
+
+    def ball(self, parent, loc, radius):
+        o, mb = self.obj(parent, loc)
+        e = mb.elements.new(type="BALL")
+        e.radius = radius
+        e.stiffness = 2.6
+        return o
+
+
+def segment(name, parent, length, radius, fam, up=False):
+    """parent 관절에서 아래(-Z, up 이면 +Z)로 뻗는 메타볼 캡슐. 끝 관절 empty 를 돌려준다."""
     sgn = 1 if up else -1
-    bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=length, vertices=24, location=(0, 0, 0))
-    cyl = smooth(bpy.context.object)
-    cyl.name = name + "_seg"
-    link(cyl, parent, m)
-    cyl.location = (0, 0, sgn * length / 2)
-    for z in (0, sgn * length):
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, segments=24, ring_count=12, location=(0, 0, 0))
-        s = smooth(bpy.context.object)
-        link(s, parent, m)
-        s.location = (0, 0, z)
+    fam.capsule(parent, (0, 0, 0), (0, 0, sgn * length), radius)
     return empty(name + "_end", (0, 0, sgn * length), parent)
+
+
+MB_R = 1.55   # 메타볼은 threshold 때문에 표면이 원소 반지름보다 안쪽에 생긴다: 보정 배율
+SHOULDER = 0.15
+# 받쳐 든 물건 높이 (spine 기준): 팔뚝 윗면 0.275 부터 책 → 러닝화 → 다이어리 순서로 쌓는다
+STACK_Z = [0.28, 0.40, 0.62]
 
 
 class Figure:
     def __init__(self, name, x, y, m, scale=1.0):
-        self.root = empty(name, (x, y, 0))
+        self.root = empty(name + "_root", (x, y, 0))
         self.root.scale = (scale,) * 3
-        r = 0.085
+        fam = Family(name + "MB", m)
+        r = 0.085 * MB_R
         self.pelvis = empty(name + "_pelvis", (0, 0, 1.02), self.root)
         self.j = {}
         self.j["spine"] = empty(name + "_spine", (0, 0, 0), self.pelvis)
-        chest = segment(name + "_torso", self.j["spine"], 0.58, r, m, up=True)
+        fam.capsule(self.pelvis, (-0.075, 0, 0), (0.075, 0, 0), r * 0.95)           # 골반
+        chest = segment(name + "_torso", self.j["spine"], 0.58, r * 1.05, fam, up=True)
+        fam.capsule(chest, (-SHOULDER, 0, -0.05), (SHOULDER, 0, -0.05), r * 0.9)   # 어깨선
         self.j["neck"] = empty(name + "_neck", (0, 0, 0), chest)
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.235, segments=48, ring_count=24, location=(0, 0, 0))
-        self.head = smooth(bpy.context.object)
-        link(self.head, self.j["neck"], m)
-        self.head.location = (0, 0, 0.30)
+        fam.capsule(self.j["neck"], (0, 0, 0), (0, 0, 0.12), r * 0.8)
+        self.head = fam.ball(self.j["neck"], (0, 0, 0.30), 0.235 * 1.3)
         for side, sx in (("l", -1), ("r", 1)):
-            self.j[f"{side}_sh"] = empty(f"{name}_{side}sh", (0, 0, -0.02), chest)
-            el = segment(f"{name}_{side}up", self.j[f"{side}_sh"], 0.36, r * 0.92, m)
+            self.j[f"{side}_sh"] = empty(f"{name}_{side}sh", (sx * SHOULDER, 0, -0.05), chest)
+            el = segment(f"{name}_{side}up", self.j[f"{side}_sh"], 0.36, r * 0.9, fam)
             self.j[f"{side}_el"] = empty(f"{name}_{side}el", (0, 0, 0), el)
-            hand = segment(f"{name}_{side}lo", self.j[f"{side}_el"], 0.34, r * 0.92, m)
+            hand = segment(f"{name}_{side}lo", self.j[f"{side}_el"], 0.34, r * 0.88, fam)
+            fam.ball(hand, (0, 0, 0), r * 1.05)                                    # 손
             setattr(self, f"{side}_hand", hand)
             self.j[f"{side}_hip"] = empty(f"{name}_{side}hip", (sx * 0.075, 0, 0), self.pelvis)
-            kn = segment(f"{name}_{side}th", self.j[f"{side}_hip"], 0.48, r, m)
+            kn = segment(f"{name}_{side}th", self.j[f"{side}_hip"], 0.48, r, fam)
             self.j[f"{side}_kn"] = empty(f"{name}_{side}kn", (0, 0, 0), kn)
-            segment(f"{name}_{side}sh2", self.j[f"{side}_kn"], 0.48, r, m)
+            foot = segment(f"{name}_{side}sh2", self.j[f"{side}_kn"], 0.48, r * 0.95, fam)
+            fam.capsule(foot, (0, 0, 0), (0, -0.10, 0), r * 0.95)                 # 발
 
     def pose(self, p: dict, frame: int):
         for k, (rx, ry) in p.items():
@@ -275,7 +311,7 @@ def build(job):
 
     hero = Figure("hero", FIG_X, 0.0, mats["white"])
     items = job["items"]
-    ITEM_S = 1.45  # 물건을 크게: 이야기의 주인공이 물건이라 화면에서 읽혀야 한다
+    ITEM_S = 1.3  # 물건을 크게: 이야기의 주인공이 물건이라 화면에서 읽혀야 한다
 
     # 오른손에 든 물건 (훅/루프), 품에 쌓이는 물건, 상자로 떨어지는 물건
     def hand_copy(kind, name):
@@ -291,8 +327,8 @@ def build(job):
     for i, it in enumerate(items):
         st = make_item(it["kind"], f"stack{i}", mats)
         st.parent = hero.j["spine"]
-        st.location = (0.0, -0.26, 0.10 + i * 0.13)
-        st.rotation_euler = (D(-12), 0, D(4 - 8 * i))
+        st.location = (0.0, -0.33, STACK_Z[i])
+        st.rotation_euler = (0, 0, D(3 - 6 * i))
         st.scale = (ITEM_S,) * 3
         stack.append(st)
         d = make_item(it["kind"], f"drop{i}", mats)
@@ -367,17 +403,24 @@ def build(job):
     # LETGO: 상자 쪽으로 돌아서 물건을 내려놓음 → 유령이 걸어와 주인공과 합쳐짐
     keyrot(hero.root, F(t_let + 0.4), 0)
     hero.pose(POSES["hug"], F(t_let + 0.4))
-    hero.pose(POSES["give"], F(t_let + 0.9))
+    hero.pose(POSES["hug"], F(t_let + 0.5))
+    hero.pose(POSES["give"], F(t_let + 1.1))
+    # 받쳐 든 자리에서 그대로 떨어져 나가 포물선으로 상자에 들어간다 (교체 순간 위치가 같아서 티가 안 남)
+    t_sw = t_let + 0.45
     for i, (st, d) in enumerate(zip(stack, drops)):
-        td = t_let + 0.9 + i * 0.18
-        keyvis(st, F(td), False)
-        keyvis(d, F(td), True)
-        keyloc(d, F(td), (FIG_X + 0.55, -0.15, 1.30 + i * 0.12))
-        keyloc(d, F(td + 0.45), (BOX_X + (i - 1) * 0.08, 0.1, 0.06 + i * 0.07))
-        d.rotation_euler = (0, 0, 0)
-        d.keyframe_insert("rotation_euler", frame=F(td))
-        d.rotation_euler = (D(8 * i), D(12), D(30 - 20 * i))
-        d.keyframe_insert("rotation_euler", frame=F(td + 0.45))
+        start = (FIG_X, -0.33, 1.02 + STACK_Z[i])
+        end_ = (BOX_X + (i - 1) * 0.07, 0.1, 0.05 + i * 0.07)
+        t0 = t_sw + 0.04 + i * 0.05   # 거의 동시에: 팔이 움직이기 전에 물건이 먼저 떠난다
+        keyvis(st, F(t_sw), False)
+        keyvis(d, F(t_sw), True)
+        keyloc(d, F(t_sw), start)
+        keyloc(d, F(t0), start)
+        keyloc(d, F(t0 + 0.25), ((start[0] + end_[0]) / 2, -0.62, start[2] + 0.04))  # 머리 쪽이 아니라 앞으로
+        keyloc(d, F(t0 + 0.6), end_)
+        d.rotation_euler = (0, 0, D(3 - 6 * i))
+        d.keyframe_insert("rotation_euler", frame=F(t0))
+        d.rotation_euler = (D(6 * i), D(10), D(25 - 18 * i))
+        d.keyframe_insert("rotation_euler", frame=F(t0 + 0.6))
     hero.pose(POSES["stand"], F(t_let + 1.8))
     keyloc(ghost.root, F(t_let + 1.4), (GHOST_X - 0.15, GHOST_Y + 1.0, 0))
     keyloc(ghost.root, F(t_let + 2.8), (FIG_X - 0.05, 0.05, 0))
