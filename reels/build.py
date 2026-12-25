@@ -102,7 +102,8 @@ def checks(plan: dict, beats: list[tts.Beat], total: float) -> list[str]:
             notes.append(f"WARN beat {b.index} 발음 의심 {b.match:.2f}: '{b.text}' → '{b.heard}'")
     hook_words = {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", beats[0].text)}
     last_words = {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", beats[-1].text)}
-    if not (hook_words & last_words):
+    # 한국어는 조사가 붙으므로 '이유'와 '이유만'도 같은 단어로 본다
+    if not any(a.startswith(b) or b.startswith(a) for a in hook_words for b in last_words):
         notes.append("WARN 루프 없음: 마지막 문장이 훅의 단어를 다시 말하지 않음")
     if not 15 <= total <= 45:
         notes.append(f"WARN 길이 {total:.1f}s (권장 15~45s)")

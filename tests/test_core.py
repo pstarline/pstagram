@@ -173,3 +173,11 @@ def test_carry_plan_needs_every_act_in_order():
     assert build.validate(plan) == []
     plan["beats"].reverse()
     assert any("act" in e for e in build.validate(plan))
+
+
+def test_loop_check_ignores_korean_particles():
+    def notes(last):
+        bs = [tts.Beat(0, "먼저 지치는 이유, 세 가지예요.", 0, 2.6, [], "", 1.0), tts.Beat(1, last, 18, 20, [], "", 1.0)]
+        return [n for n in build.checks({}, bs, 20.4) if "루프" in n]
+    assert notes("이유만 줄이면 돼요.") == []
+    assert notes("오늘 다시 시작해요.")
