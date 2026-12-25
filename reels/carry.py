@@ -18,7 +18,7 @@ from pathlib import Path
 import cairo
 from PIL import Image, ImageFilter
 
-from .captions import chunk_words
+from .captions import SENT_END, chunk_words
 from .tts import Beat, Word
 
 W, H = 1080, 1920
@@ -144,6 +144,15 @@ def skeleton(walk: Walk, t: float, face: float, lean=0.0, dip=0.0, near=(8, 10),
                 leg_far=legs[1 - nf], leg_near=legs[nf], feet=feet, x=bx)
 
 
+def subtitle_chunks(words):
+    """한 줄 자막 묶음. '돼요'처럼 한 단어만 남는 줄은 앞줄에서 한 단어를 데려온다."""
+    out = chunk_words(words, max_words=5, max_chars=12)
+    for a, b in zip(out, out[1:]):
+        if len(b) == 1 and len(a) >= 3 and not a[-1].text.endswith(SENT_END):
+            b.insert(0, a.pop())
+    return out
+
+
 def mix(a, b, k):
     return tuple(lerp(p, q, k) for p, q in zip(a, b))
 
@@ -160,7 +169,7 @@ class Scene:
             raise ValueError(f"carry 장면에 필요한 act 가 없음: {miss}")
         T = self.T
         self.beats = {pb["act"]: b for b, pb in zip(beats, plan["beats"]) if pb.get("act")}
-        self.chunks = chunk_words(words, max_words=3, max_chars=14)
+        self.chunks = subtitle_chunks(words)
         # 물건이 건너오는 시각 (출발, 도착)
         self.yes = self.word("task", "네", T["task"] + 2.4)
         h1 = self.yes - 0.25
@@ -833,16 +842,6 @@ def draw(c, sc: Scene, t: float):
     for who, p in people:                                               # 가까운 팔은 물건 아래를 받친다
         tube(c, p["near"], SKIN[who][0])
 
-    # 1·2·3 (노란 숫자 라벨)
-    for n, (a, b) in enumerate((("task", "plans"), ("plans", "refuse"), ("refuse", "same")), 1):
-        if T[a] <= t < T[b]:
-            k = pop(t, T[a], 0.38) * (1 - ramp(t, T[b] - 0.12, T[b]))
-            c.save()
-            c.translate(112, 505)
-            c.scale(max(k, 0.01), max(k, 0.01))
-            text(c, str(n), 0, 56, 150, GOLD, lit=True)
-            c.restore()
-
     # 말풍선
     head = hero["head"]
     tip, base = (head[0] + 26, head[1] - HEAD_R - 4), head[0] + 40
@@ -852,6 +851,16 @@ def draw(c, sc: Scene, t: float):
     say(c, t, T["plans"] + 0.45, sc.hop["cal"][0] + 0.1, [cfg["ask2"]], 0, gtip, 800, 44, x1=SAFE_R)
     draw_explain(c, sc, t, tip, base)
     say(c, t, sc.cta, sc.total + 9, cfg["cta"], 170, tip, base, 44)
+
+    # 1·2·3 (노란 숫자 라벨): 말풍선보다 위
+    for n, (a, b) in enumerate((("task", "plans"), ("plans", "refuse"), ("refuse", "same")), 1):
+        if T[a] <= t < T[b]:
+            k = pop(t, T[a], 0.38) * (1 - ramp(t, T[b] - 0.12, T[b]))
+            c.save()
+            c.translate(112, 505)
+            c.scale(max(k, 0.01), max(k, 0.01))
+            text(c, str(n), 0, 56, 150, GOLD, lit=True)
+            c.restore()
 
     # 고정 제목
     k = max(pop(t, -0.12, 0.35), 0.01) if t < 0.25 else 1.0
@@ -902,7 +911,7 @@ def draw_explain(c, sc, t, tip, base):
         fade = 1 - ramp(t, t_cut - 0.02, t_cut + 0.12)
         rrect(c, r[0], r[1], r[2] - r[0], r[3] - r[1], 34)
         c.clip()
-        text(c, cfg["soft"], 100, 668, 46, anchor="left", alpha=fade * ramp(t, t_grow + 0.12, t_grow + 0.3))
+        text(c, cfg["soft"], 100, 668, 46, anchor="left", alpha=fade * ramp(t, t_grow + 0.28, t_grow + 0.45))
         span = (T["deal"] - T["counter"] - 0.75) / n
         for i, (why, but) in enumerate(cfg["reasons"]):
             y = 772 + i * 142
@@ -1004,6 +1013,7 @@ def render(work: Path, plan: dict, beats: list[Beat], words: list[Word], voice: 
               f"[v][m]amix=inputs=2:duration=first:dropout_transition=0[a]")
     else:
         af = "[1:a]aresample=44100,apad[a]"
+    af = af[:-len("[a]")] + ",loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]"   # 휴대폰에서 작게 들리지 않게
     cmd += ["-filter_complex", af, "-map", "0:v", "-map", "[a]", "-t", f"{total:.3f}", "-c:v", "libx264",
             "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac",
             "-b:a", "160k", "-movflags", "+faststart", out_name]

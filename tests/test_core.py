@@ -181,3 +181,11 @@ def test_loop_check_ignores_korean_particles():
         return [n for n in build.checks({}, bs, 20.4) if "루프" in n]
     assert notes("이유만 줄이면 돼요.") == []
     assert notes("오늘 다시 시작해요.")
+
+
+def test_carry_subtitles_have_no_orphan_word():
+    from reels import carry
+    ws = [tts.Word(w, i, i + 1) for i, w in enumerate(
+        "그럼 상대는 그 이유를 하나씩 풀어줘요. 그다음은, 그냥 조용히 있으면 돼요.".split())]
+    lines = [" ".join(w.text for w in c) for c in carry.subtitle_chunks(ws)]
+    assert lines == ["그럼 상대는 그 이유를", "하나씩 풀어줘요.", "그다음은,", "그냥 조용히 있으면 돼요."]
