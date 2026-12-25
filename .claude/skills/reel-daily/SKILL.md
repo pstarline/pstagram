@@ -101,7 +101,19 @@ python -m reels publish output/<폴더>
 마지막에 /ig-reel 의 REEL READY 블록 형식으로: 참조한 원본(계정, 배수, 공식), 고른 훅과 점수,
 길이, WARN 처리 내역, 게시 링크 또는 미게시 사유.
 
-## 화면: Blender 3D 장면 (기본)
+## 화면: 2D 플랫 장면 (기본, 스타일 기준)
+사용자가 정한 스타일(2026-12-25): 남색 밤 배경, 표정 있는 막대 캐릭터, 금색 글로우 강조, 금색 테두리 말풍선,
+고정 카메라, 상단 고정 제목, 노란 숫자 라벨. 기준 이미지의 **그림 스타일만** 따르고 이야기·소품은 베끼지 않는다.
+plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로컬, 37초 영상에 몇 분 이내).
+- 비트마다 `act`: hook → task → backlog → plans → refuse → explain → counter → deal → sentence → silence → same → ask.
+- `carry`: `title`(두 줄, `*별표*` 안은 금색), `ask1`, `yes`, `ask2`, `soft`, `reasons`([이유, 풀어주는 말] 3개),
+  `give_in`, `one`(남는 한 문장), `cta`(두 줄).
+- **전체 렌더 전에 반드시** `python -m reels preview output/<폴더>` 로 핵심 프레임을 뽑아 사용자에게 보여주고 승인받는다.
+  이 명령은 겹침·발 미끄러짐·순간이동도 검사한다. 하나라도 있으면 build 가 멈춘다.
+- 새 주제는 같은 부품(Walk, skeleton, draw_body, bubble, text)으로 새 장면을 만들고 `audit` 를 통과시킨다.
+- 글꼴: `apt-get install -y fonts-nanum` (없으면 Noto Sans CJK 로 대체).
+
+## 화면: Blender 3D 장면 (예전)
 plan.json 에 `scene3d` 를 넣으면 `reels/scene3d.py`(Blender, Cycles CPU, 로컬)가 장면을 렌더하고
 `reels/motion3d.py` 가 고정 제목·물건/유령 라벨·자막을 얹는다. 고정 카메라, 어두운 타일 벽, 반사 바닥,
 흰 클레이 캐릭터. 비트마다 `act` 를 단다: hold → putback → item(item: 0~2) ×3 → ghosts → reach → letgo → loop.

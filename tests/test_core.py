@@ -134,3 +134,42 @@ def test_motion3d_events_from_beats():
     ev = events_from(plan, beats)
     assert [e["act"] for e in ev] == ["hold", "putback", "item"]
     assert ev[0]["t"] == 0.0 and ev[1]["t"] == 2.0 and ev[2]["item"] == 1
+
+
+# ── carry: 2D '떠안기' 장면 ─────────────────────────
+def _carry_scene(durs):
+    from reels import carry
+    beats, t = [], 0.0
+    for i, d in enumerate(durs):
+        ws = [tts.Word(w, t + d * k / 3, t + d * (k + 1) / 3) for k, w in enumerate(("오늘은", "네,", "끝."))]
+        beats.append(tts.Beat(i, "오늘은 네, 끝.", t, t + d, ws, "", 1.0))
+        t += d + 0.12
+    plan = {"carry": {}, "beats": [{"act": a} for a in carry.ACTS]}
+    return carry.Scene(plan, beats, [w for b in beats for w in b.words], t + 0.3)
+
+
+@pytest.mark.parametrize("scale", [0.9, 1.0, 1.15])
+def test_carry_has_no_overlap_slip_or_jump(scale):
+    """음성 길이가 달라져도 물건이 겹치거나, 디딘 발이 미끄러지거나, 순간이동하지 않는다."""
+    from reels import carry
+    durs = [2.9, 3.8, 2.5, 3.8, 3.1, 3.0, 3.1, 2.1, 3.8, 2.9, 2.2, 1.8]
+    assert carry.audit(_carry_scene([d * scale for d in durs]), fps=30) == []
+
+
+def test_carry_audit_catches_problems(monkeypatch):
+    """검사기가 실제로 겹침과 미끄러짐을 잡는지."""
+    from reels import carry
+    sc = _carry_scene([3.0] * 12)
+    monkeypatch.setitem(carry.SLOT, "box2", (0, 60, 1))
+    foot = carry.Walk.foot
+    monkeypatch.setattr(carry.Walk, "foot", lambda self, f, t: (foot(self, f, t)[0] + t * 20, foot(self, f, t)[1]))
+    bad = " ".join(carry.audit(sc, fps=30))
+    assert "box1-box2 겹침" in bad and "발 미끄러짐" in bad
+
+
+def test_carry_plan_needs_every_act_in_order():
+    from reels import carry
+    plan = {"carry": {"title": []}, "hooks": [{}] * 3, "beats": [{"text": "가", "onscreen": "가", "act": a} for a in carry.ACTS]}
+    assert build.validate(plan) == []
+    plan["beats"].reverse()
+    assert any("act" in e for e in build.validate(plan))

@@ -50,7 +50,7 @@ def detect(text: str) -> str:
 HASHTAG_RE = re.compile(r"#[\w가-힣]+")
 NUM_RE = re.compile(r"\d|[일이삼사오육칠팔구십백천만](?:\s?)(?:가지|개|분|초|시간|일|주|달|년|배|번|명|원|%)"
                     r"|한\s?(?:가지|개|번|달|주)|두\s?(?:가지|개|번)|세\s?(?:가지|개|번)")
-ASK_RE = re.compile(r"댓글|저장|팔로우|공유|DM|디엠|적어\s?주|남겨|알려\s?주")
+ASK_RE = re.compile(r"댓글|저장|팔로우|공유|DM|디엠|적어\s?(?:주|보)|남겨|알려\s?주")
 
 
 def caption_lint_ko(caption: str, hashtags: list[str]) -> list[tuple[str, str, str]]:

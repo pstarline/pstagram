@@ -3,6 +3,7 @@
 
   python -m reels research          # /ig-viral: 지정 계정 읽고 outlier 순위 → instagram/swipe.md (주 1회)
   python -m reels next              # 아직 안 쓴 1위 outlier 로 작업 폴더 + 참조 전사본 준비
+  python -m reels preview <폴더>     # 전체 렌더 전 승인용 핵심 프레임 + 겹침 검사 (carry 장면)
   python -m reels build <폴더>       # plan.json 검수 → 훅 채점 → 로컬 음성 → 렌더 → 리포트
   python -m reels publish <폴더>     # 인스타 공식 API 로 게시 + instagram/log.md 기록
   python -m reels check             # 도구/모델/설정 점검
@@ -59,6 +60,15 @@ def cmd_build(cfg, args):
     plan = build(cfg, Path(args.dir))
     print(summary(plan))
     print(f"\n영상: {Path(args.dir) / 'final.mp4'}")
+
+
+def cmd_preview(cfg, args):
+    from .build import preview, summary
+    plan = preview(cfg, Path(args.dir))
+    print(summary(plan))
+    print("겹침/발 미끄러짐:", "\n".join(plan["preview"]["audit"][:20]) or "없음")
+    for name, t, f in plan["preview"]["keys"]:
+        print(f"  {t:6.2f}s {f}  {name}")
 
 
 def cmd_publish(cfg, args):
@@ -120,6 +130,8 @@ def main(argv=None):
     sub.add_parser("research")
     n = sub.add_parser("next")
     n.add_argument("--min-outlier", type=float, default=2.0)
+    pv = sub.add_parser("preview")
+    pv.add_argument("dir")
     b = sub.add_parser("build")
     b.add_argument("dir")
     u = sub.add_parser("publish")
@@ -131,7 +143,7 @@ def main(argv=None):
     for noisy in ("faster_whisper", "httpx", "huggingface_hub"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     cfg = Config.load()
-    {"research": cmd_research, "next": cmd_next, "build": cmd_build,
+    {"research": cmd_research, "next": cmd_next, "preview": cmd_preview, "build": cmd_build,
      "publish": cmd_publish, "check": cmd_check}[args.cmd](cfg, args)
 
 

@@ -57,6 +57,11 @@ def validate(plan: dict) -> list[str]:
         errs.append(f"해시태그 {len(plan['hashtags'])}개 > {skilltools.HASHTAG_CAP}")
     if len(plan.get("hooks") or []) < 3:
         errs.append("훅 후보 3개가 필요 (/ig-reel 1단계)")
+    if plan.get("carry"):
+        from .carry import ACTS
+        acts = [b.get("act") for b in beats]
+        if acts != ACTS:
+            errs.append(f"carry 장면은 비트의 act 순서가 {ACTS} 여야 함 (현재 {acts})")
     return errs
 
 
@@ -104,23 +109,44 @@ def checks(plan: dict, beats: list[tts.Beat], total: float) -> list[str]:
     return notes
 
 
-def build(cfg: Config, work: Path) -> dict:
+def _prepare(work: Path):
+    """검수 → 훅 채점 → 로컬 음성."""
     plan = load_plan(work)
     errs = validate(plan)
     if errs:
         raise SystemExit("plan.json 수정 필요:\n- " + "\n- ".join(errs))
     score_hooks(plan)
-
-    # 1) 음성 (로컬)
     texts = [b["text"] for b in plan["beats"]]
     base = float(plan.get("speed", 1.05))
     speeds = [float(b.get("speed", base)) for b in plan["beats"]]  # 비트별 속도 (훅만 빠르게 등)
     voice_path, beats = tts.synth_beats(texts, work, voice=plan.get("voice", "F1"), speed=speeds)
-    total = beats[-1].end + TAIL
+    return plan, voice_path, beats, beats[-1].end + TAIL
 
+
+def preview(cfg: Config, work: Path) -> dict:
+    """전체 렌더 전 승인용: 실제 음성 타이밍의 핵심 프레임 + 겹침·발 미끄러짐 검사 (영상은 만들지 않는다)."""
+    from . import carry
+    plan, _, beats, total = _prepare(work)
+    if not plan.get("carry"):
+        raise SystemExit("preview 는 carry 장면만 지원합니다.")
+    sc = carry.Scene(plan, beats, [w for b in beats for w in b.words], total)
+    bad = carry.audit(sc)
+    keys = carry.stills(sc, work / "preview")
+    plan = _finish(work, plan, beats, total, render.pick_music(cfg.music_dir))
+    plan["preview"] = {"audit": bad, "keys": [(n, round(t, 2), p.name) for n, t, p in keys]}
+    return plan
+
+
+def build(cfg: Config, work: Path) -> dict:
+    # 1) 음성 (로컬)
+    plan, voice_path, beats, total = _prepare(work)
     words = [w for b in beats for w in b.words]
     music = render.pick_music(cfg.music_dir)
-    if plan.get("scene3d"):
+    if plan.get("carry"):
+        # 2D 플랫 장면 '떠안기' (reels/carry.py)
+        from . import carry
+        carry.render(work, plan, beats, words, voice_path, total, music, cfg.music_volume)
+    elif plan.get("scene3d"):
         # Blender 3D 장면 + 2D 오버레이 (reels/scene3d.py, reels/motion3d.py)
         from . import motion3d
         motion3d.render(work, plan, beats, words, voice_path, total, music, cfg.music_volume)
