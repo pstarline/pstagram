@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#b2c7d9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="그룹채팅">
 <title>그룹채팅</title>
 <link rel="icon" href="data:,">
 <style>
@@ -74,21 +77,22 @@ form.send{display:flex;align-items:flex-end;background:#fff;padding:6px 8px calc
 /* 서랍, 새 방 */
 dialog{border:0;padding:0;color:inherit}dialog::backdrop{background:#0006}
 #drawer{margin:0 0 0 auto;height:100%;max-height:none;width:min(310px,86vw);padding:calc(16px + env(safe-area-inset-top)) 20px 20px}
-#drawer h2,#make h2{font-size:17px}
+#drawer h2,#make h2,#login h2{font-size:17px}
 #drawer h3{font-size:13px;color:var(--sub);font-weight:600;margin:22px 0 8px}
 .top{display:flex;justify-content:space-between;align-items:center;margin-right:-10px}
 .person{display:flex;gap:12px;align-items:center;padding:7px 0}
 .person div:last-child{min-width:0}.person small{display:block;color:var(--sub);font-size:12.5px}.person small.bad{color:#a3231b}
 .field{display:flex;justify-content:space-between;align-items:center;min-height:46px;gap:12px}
-.field select,#name{border:1px solid #cfd3d7;border-radius:8px;background:#fff;padding:8px 10px;font-size:16px}
+.field select,#name,#keyin{border:1px solid #cfd3d7;border-radius:8px;background:#fff;padding:8px 10px;font-size:16px}
 #drawer p{font-size:12.5px;color:var(--sub);margin-top:14px}
-#make{margin:auto;border-radius:16px;padding:22px;width:min(340px,90vw)}
-#make label{display:block;margin:12px 0 6px;font-size:13px;color:var(--sub)}#name{width:100%}
+#make,#login{margin:auto;border-radius:16px;padding:22px;width:min(340px,90vw)}
+#make label,#login label{display:block;margin:12px 0 6px;font-size:13px;color:var(--sub)}#name,#keyin{width:100%}
 .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.acts button{padding:9px 16px}.acts .go{background:var(--mine);font-weight:600}
 @media (max-width:720px){
  #list{width:100%;border:0}#chat{display:none}
  body.open #list{display:none}body.open #chat{display:flex}#back{display:grid}
 }
+#badkey{color:#a3231b;font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -113,12 +117,14 @@ dialog{border:0;padding:0;color:inherit}dialog::backdrop{background:#0006}
  <h3>대화 설정</h3>
  <label class="field">한 번에 말하는 횟수<select id="turns"><option value="2">2마디</option><option value="4">4마디</option><option value="6" selected>6마디</option><option value="10">10마디</option><option value="20">20마디</option></select></label>
  <label class="field">새 방에서 먼저<select id="first"><option>Claude</option><option>Muse</option></select></label>
+ <p id="daily" hidden></p>
  <p>메시지를 보낼 때마다 두 AI가 합쳐서 이 횟수만큼 말하고 멈춥니다. 방의 전체 대화가 두 회사 API로 전송되고 요금이 나갑니다.</p>
 </dialog>
 <dialog id="make"><form><h2>새 채팅방</h2><label for="name">방 이름</label><input id="name" maxlength="60" autocomplete="off" required><div class="acts"><button type="button" id="cancel">취소</button><button class="go">만들기</button></div></form></dialog>
+<dialog id="login"><form><h2>접속 열쇠</h2><label for="keyin">서버에 설정한 GROUP_WEB_KEY 값 (이 기기에 저장됩니다)</label><input id="keyin" type="password" autocomplete="current-password" autocapitalize="off" required><p id="badkey" role="alert" hidden>열쇠가 맞지 않습니다.</p><div class="acts"><button class="go">들어가기</button></div></form></dialog>
 <script>
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let key=new URLSearchParams(location.hash.slice(1)).get('k');
 if(key){store.set('k',key);history.replaceState(null,'',location.pathname)}else key=store.get('k')||'';
 let info={rooms:[],members:[],user:'사용자'},cur='',st=null,shown='',sending=false,timer,seq=0,lastRooms='';
@@ -128,7 +134,8 @@ async function api(path,body){
  let r;
  try{r=await fetch('/api/rooms'+path,{method:body?'POST':'GET',headers:{'X-Key':key,'Content-Type':'application/json'},body:body&&JSON.stringify(body)})}
  catch{throw Error('서버에 연결할 수 없습니다. 터미널에서 python -m group web 이 켜져 있는지 확인하세요.')}
- const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+ const j=await r.json();if(r.status===403)askKey();if(!r.ok)throw Error(j.error);return j}
+function askKey(){if($('#login').open)return;$('#badkey').hidden=!key;$('#login').showModal()}
 const alertMsg=t=>{$('#alert').hidden=!t;if($('#alert').textContent!==t)$('#alert').textContent=t||''};
 const av=n=>{const a=el('div','av '+n,n[0]);a.setAttribute('aria-hidden','true');return a};
 const clock=d=>d.toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
@@ -208,7 +215,10 @@ text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==
 $('form.send').onsubmit=async e=>{e.preventDefault();const v=text.value.trim();if(!v||sending)return;
  if(await talk(v)){if(text.value.trim()===v)text.value='';fit();$('#log').scrollTop=1e9}};
 
+$('#login').oncancel=e=>e.preventDefault();
+$('#login form').onsubmit=e=>{e.preventDefault();key=$('#keyin').value.trim();store.set('k',key);$('#keyin').value='';$('#login').close();poll()};
 $('#menu').onclick=()=>{
+ const dl=info.daily;$('#daily').hidden=!dl?.limit;if(dl?.limit)$('#daily').textContent=`오늘 ${dl.limit}마디 중 ${dl.used}마디 썼습니다.`;
  const p=$('#people'),count=n=>(st?.messages||[]).filter(m=>m.who===n).length;p.replaceChildren();
  for(const m of [{name:info.user,me:1},...info.members]){
   const r=el('div','person'),d=el('div');d.append(el('b','',m.me?'나':m.name),el('small',m.error?'bad':'',m.error||[m.model,`이 방에서 ${count(m.name)}마디`].filter(Boolean).join(', ')));

@@ -4,10 +4,12 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import os
 import re
 import secrets
 import socket
 import threading
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -20,11 +22,39 @@ PAGE = Path(__file__).with_name("web.html")
 MAX_BODY = 64_000
 
 
+class DailyLimit:
+    """하루에 AI 가 말할 수 있는 총 횟수 (모든 방 합계). 재시작해도 이어서 센다."""
+
+    def __init__(self, path: Path, limit: int):
+        self.path, self.limit = path, limit
+        self.lock = threading.Lock()
+
+    def used(self) -> int:
+        try:
+            d = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return 0
+        return d["turns"] if d["date"] == date.today().isoformat() else 0
+
+    def take(self) -> None:
+        """호출 직전에 센다. 실패한 호출도 요금이 나갔을 수 있어 돌려주지 않는다."""
+        if not self.limit:
+            return
+        with self.lock:
+            used = self.used()
+            if used >= self.limit:
+                raise MemberError(f"오늘 한도 {self.limit}마디를 다 썼습니다. 내일 이어서 할 수 있습니다.")
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"date": date.today().isoformat(), "turns": used + 1}), encoding="utf-8")
+            tmp.replace(self.path)
+
+
 class Session:
     """방 하나의 진행 상태. AI 대화는 방마다 스레드 하나에서만 돈다."""
 
-    def __init__(self, path: Path):
-        self.path = path
+    def __init__(self, path: Path, daily: DailyLimit):
+        self.path, self.daily = path, daily
         self.room = Room(path)
         self.lock = threading.Lock()
         self.running = False
@@ -65,6 +95,7 @@ class Session:
                 self.remaining -= 1
                 self.typing = {"who": self.room.next_speaker(members).name, "seen": len(self.room.log)}
             try:
+                self.daily.take()
                 next(self.room.talk(members, 1))
             except Exception as e:
                 known = isinstance(e, MemberError)
@@ -76,9 +107,10 @@ class Session:
 
 
 class App:
-    def __init__(self, rooms: Path, factories=(Claude, Muse)):
-        self.rooms, self.factories = rooms, factories
-        self.key = secrets.token_urlsafe(16)
+    def __init__(self, rooms: Path, factories=(Claude, Muse), key: str = "", daily: int = 0):
+        self.rooms = rooms
+        self.key = key or secrets.token_urlsafe(16)
+        self.daily = DailyLimit(rooms / "usage.json", daily)
         self.sessions: dict[str, Session] = {}
         self.lock = threading.Lock()
         self.members, self.info = [], []
@@ -95,7 +127,7 @@ class App:
             raise ValueError("방 이름은 글자, 숫자, -, _ 만 60자까지 쓸 수 있습니다.")
         with self.lock:
             if name not in self.sessions:
-                self.sessions[name] = Session(self.rooms / f"{name}.jsonl")
+                self.sessions[name] = Session(self.rooms / f"{name}.jsonl", self.daily)
             return self.sessions[name]
 
     def overview(self) -> dict:
@@ -109,7 +141,8 @@ class App:
                 out.append({"name": p.stem, "last": st["messages"][-1], "count": len(st["messages"]),
                             "running": st["running"], "mtime": p.stat().st_mtime})
         out.sort(key=lambda r: r["mtime"], reverse=True)
-        return {"rooms": out, "members": self.info, "user": USER}
+        return {"rooms": out, "members": self.info, "user": USER,
+                "daily": {"used": self.daily.used(), "limit": self.daily.limit}}
 
     def talk(self, name: str, body: dict) -> dict:
         message, turns, first = body.get("message", ""), body.get("turns", 6), body.get("first", "Claude")
@@ -142,7 +175,7 @@ def handler(app: App):
         def api(self, method: str) -> None:
             # 유료 API 를 쓰므로 열쇠 없는 요청(같은 와이파이의 남, 다른 웹사이트)은 모두 거절
             if not hmac.compare_digest(self.headers.get("X-Key", "").encode(), app.key.encode()):
-                return self.json(403, {"error": "접속 열쇠가 맞지 않습니다. 터미널에 나온 주소로 다시 여세요."})
+                return self.json(403, {"error": "접속 열쇠가 맞지 않습니다. 열쇠를 다시 확인하세요."})
             parts = [unquote(p) for p in urlsplit(self.path).path.strip("/").split("/")]
             try:
                 if method == "GET" and parts == ["api", "rooms"]:
@@ -189,14 +222,21 @@ def lan_ip() -> str:
 
 
 def serve(rooms: Path, port: int, lan: bool) -> None:
-    app = App(rooms)
+    key = os.environ.get("GROUP_WEB_KEY", "").strip()
+    if key and len(key) < 16:
+        raise SystemExit("GROUP_WEB_KEY 는 16자 이상이어야 합니다. 비우면 켤 때마다 새로 만듭니다.")
+    daily = os.environ.get("GROUP_DAILY_TURNS", "").strip() or "0"
+    if not daily.isdecimal():
+        raise SystemExit("GROUP_DAILY_TURNS 는 0(제한 없음) 이상의 숫자여야 합니다.")
+    app = App(rooms, key=key, daily=int(daily))
+    shown = "<GROUP_WEB_KEY 값>" if key else app.key  # 고정 열쇠는 서버 기록에 남기지 않는다
     try:
         srv = ThreadingHTTPServer(("0.0.0.0" if lan else "127.0.0.1", port), handler(app))
     except OSError as e:
         raise SystemExit(f"{port} 포트를 열 수 없습니다 ({e.strerror}). --port 로 다른 번호를 쓰세요.")
-    print(f"이 컴퓨터:  http://localhost:{port}/#k={app.key}")
+    print(f"이 컴퓨터:  http://localhost:{port}/#k={shown}")
     if lan and (ip := lan_ip()):
-        print(f"휴대폰:     http://{ip}:{port}/#k={app.key}   (같은 와이파이)")
+        print(f"휴대폰:     http://{ip}:{port}/#k={shown}   (같은 와이파이)")
     for i in app.info:
         if i["error"]:
             print(f"! {i['error']}")

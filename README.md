@@ -70,7 +70,9 @@ python -m group show --room 주식
 
 **채팅 화면**: `python -m group web` 을 실행하고 출력된 주소를 연다. 대화 중에도 바로 끼어들 수 있다.
 휴대폰에서 열려면 PC 에서 `python -m group web --lan` 을 켜고 같은 와이파이에서 두 번째 주소로 접속한다.
-주소 끝의 `#k=...` 는 접속 열쇠(실행할 때마다 바뀜)이니 남에게 보내지 말 것. 암호화되지 않은 HTTP 라 공용 와이파이에서는 `--lan` 을 쓰지 않는다.
+주소 끝의 `#k=...` 는 접속 열쇠(`GROUP_WEB_KEY` 로 고정하지 않으면 실행할 때마다 바뀜)이니 남에게 보내지 말 것. 암호화되지 않은 HTTP 라 공용 와이파이에서는 `--lan` 을 쓰지 않는다.
+
+**PC 없이 폰만으로 쓰기**: 네이버 클라우드 서버 + Tailscale 설치는 [`deploy/ncloud/README.md`](deploy/ncloud/README.md).
 
 대화는 `output/groups/<방>.jsonl` 에 저장된다(git 제외). 방의 전체 대화가 매번 두 회사 API 로 전송되니
 개인정보는 쓰지 말 것. 대화가 길수록 한 마디 비용이 늘어서, 주제가 바뀌면 새 방을 쓰는 편이 싸다.

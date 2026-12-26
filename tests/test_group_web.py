@@ -11,7 +11,7 @@ import pytest
 
 from group.members import MemberError
 from group.room import USER, Room
-from group.web import App, handler
+from group.web import App, handler, serve
 
 
 def fake(who, gate=None, fail=None):
@@ -31,8 +31,8 @@ def fake(who, gate=None, fail=None):
 def start(tmp_path):
     servers = []
 
-    def go(*factories):
-        app = App(tmp_path, factories)
+    def go(*factories, **kw):
+        app = App(tmp_path, factories, **kw)
         srv = ThreadingHTTPServer(("127.0.0.1", 0), handler(app))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         servers.append(srv)
@@ -117,3 +117,22 @@ def test_missing_key_refuses_without_saving(start, tmp_path):
     code, body = call("/api/rooms/a/talk", {"message": "안녕"})
     assert code == 400 and "MODEL_API_KEY" in json.loads(body)["error"]
     assert list(tmp_path.iterdir()) == []
+
+
+def test_daily_limit_survives_restart_and_resets(start, tmp_path):
+    for expected in (3, 3):  # 두 번째는 서버를 새로 켠 상황
+        call = start(fake("Claude"), fake("Muse"), daily=2)
+        call("/api/rooms/a/talk", {"message": "" if (tmp_path / "a.jsonl").exists() else "안녕", "turns": 6})
+        st = idle(call, "/api/rooms/a")
+        assert len(st["messages"]) == expected and "오늘 한도" in st["error"]
+    assert json.loads(call("/api/rooms")[1])["daily"] == {"used": 2, "limit": 2}
+    (tmp_path / "usage.json").write_text('{"date": "2000-01-01", "turns": 2}')
+    call("/api/rooms/a/talk", {"message": "", "turns": 1})
+    assert len(idle(call, "/api/rooms/a")["messages"]) == 4
+
+
+@pytest.mark.parametrize("name,value", [("GROUP_WEB_KEY", "short"), ("GROUP_DAILY_TURNS", "-1")])
+def test_bad_server_settings_refuse_to_start(monkeypatch, tmp_path, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(SystemExit, match=name):
+        serve(tmp_path, 0, False)

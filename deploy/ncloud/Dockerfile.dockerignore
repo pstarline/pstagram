@@ -1,0 +1,6 @@
+*
+!deploy/ncloud/requirements.txt
+!reels/__init__.py
+!reels/config.py
+!group/*.py
+!group/*.html

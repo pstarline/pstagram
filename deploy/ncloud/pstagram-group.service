@@ -1,0 +1,25 @@
+[Unit]
+Description=Muse and Claude group chat (web UI, reachable only through Tailscale)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/pstagram-group/group.env
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+UMask=0077
+# 포트는 서버 안(127.0.0.1)에만 연다. 밖에서는 tailscale serve 를 거쳐야만 닿는다.
+ExecStart=/usr/bin/docker run --rm --init --pull=never --name pstagram-group --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --user=10002:10002 --memory=200m --memory-swap=400m --cpus=0.5 --pids-limit=100 --tmpfs=/tmp:rw,noexec,nosuid,size=16m --log-driver=none --env-file=/etc/pstagram-group/group.env --publish=127.0.0.1:8010:8000 --mount=type=bind,src=/var/lib/pstagram-group,dst=/app/output/groups pstagram-group:local
+ExecStop=/usr/bin/docker stop --time=10 pstagram-group
+TimeoutStopSec=25
+# docker stop 으로 끝나면 143 이 정상 종료다.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=30
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
