@@ -189,3 +189,89 @@ def test_carry_subtitles_have_no_orphan_word():
         "그럼 상대는 그 이유를 하나씩 풀어줘요. 그다음은, 그냥 조용히 있으면 돼요.".split())]
     lines = [" ".join(w.text for w in c) for c in carry.subtitle_chunks(ws)]
     assert lines == ["그럼 상대는 그 이유를", "하나씩 풀어줘요.", "그다음은,", "그냥 조용히 있으면 돼요."]
+
+
+# ── vanish: 2D '사라짐' 장면 + 직접 만든 BGM ────────────
+VANISH = {"title": ["가", "*나*"], "messages": ["오늘 뭐 해?", "밥은 먹었어?"], "reply": "미안, 요즘 내가",
+          "later": ["다음에 보자!", "다음에 보자", "다음에…", "다음에…", "…"], "calendar": "이번 달 약속",
+          "muted": "알림 꺼짐", "charging": "충전 중", "cta": ["사라지고 싶었던 적 있으면", "하나만 남겨보세요"]}
+
+
+def _vanish_scene(scale, **cfg):
+    from reels import vanish
+    durs, beats, t = [2.4, 3.4, 2.2, 2.4, 2.4, 1.7, 1.2, 2.7, 2.6], [], 0.0
+    for i, d in enumerate(d * scale for d in durs):
+        ws = [tts.Word(w, t + d * k / 4, t + d * (k + 1) / 4) for k, w in enumerate(("착한", "읽고도", "그냥", "충전"))]
+        beats.append(tts.Beat(i, "착한 읽고도 그냥 충전", t, t + d, ws, "", 1.0))
+        t += d + 0.25
+    plan = {"vanish": VANISH | cfg, "beats": [{"act": a} for a in vanish.Scene.ACTS]}
+    return vanish.Scene(plan, beats, [w for b in beats for w in b.words], t + 1.2)
+
+
+@pytest.mark.parametrize("scale", [0.9, 1.0, 1.15])
+def test_vanish_has_no_overlap_or_jump(scale):
+    pytest.importorskip("cairo")
+    assert _vanish_scene(scale).audit(fps=30) == []
+
+
+def test_vanish_audit_catches_problems():
+    pytest.importorskip("cairo")
+    bad = " ".join(_vanish_scene(1.0, reply="미안한데 요즘 내가 정말 답장할 힘이 없어", messages=["카드보다 훨씬 긴 알림 문장"]).audit(fps=30))
+    assert "말풍선-알림 겹침" in bad and "카드보다 김" in bad
+
+
+def test_vanish_draws_every_key_frame():
+    pytest.importorskip("cairo")
+    from reels import carry
+    sc = _vanish_scene(1.0)
+    frames = {bytes(carry.frame(sc, t).get_data()) for _, t in sc.key_times()}
+    assert len(frames) == len(sc.key_times()) == 12
+
+
+def test_scene_class_follows_plan_key():
+    pytest.importorskip("cairo")
+    from reels import carry, vanish
+    assert build.scene_class({"vanish": VANISH}) is vanish.Scene
+    assert build.scene_class({"carry": {"title": []}}) is carry.Scene
+    assert build.scene_class({}) is None
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg 필요")
+def test_bgm_level_does_not_duck_under_voice(tmp_path):
+    """목소리가 있는 앞부분과 없는 뒷부분에서 BGM 크기가 같아야 한다."""
+    import numpy as np
+    from reels import sound
+    n, sr = 6 * sound.SR, sound.SR
+    t = np.arange(n) / sr
+    voice = (0.3 * np.sin(2 * np.pi * 317 * t) * (t < 3))[:, None].repeat(2, 1)
+    music = 0.3 * np.random.default_rng(0).normal(size=(n, 2)).clip(-3, 3) / 3
+    r = sound.mixdown(tmp_path, sound._save(tmp_path / "v.wav", voice), sound._save(tmp_path / "m.wav", music), 6.0)
+    mix, bgm = sound._load(r["path"]), sound._load(tmp_path / "m.wav")
+
+    def level(a, b):
+        x, y = bgm[int(a * sr):int(b * sr), 0], mix[int(a * sr):int(b * sr), 0]
+        return float(x @ y / (x @ x))
+    assert level(0.5, 2.5) == pytest.approx(level(3.5, 5.3), rel=0.03)
+    assert r["credit"] is None and r["peak"] <= 0.89
+
+
+def test_night_bgm_is_repeatable_and_clean():
+    import numpy as np
+    from reels import sound
+    a, b = sound.night_bgm(4.0), sound.night_bgm(4.0)
+    assert a.shape == (4 * sound.SR, 2) and np.array_equal(a, b)
+    assert np.isfinite(a).all() and np.abs(a).max() <= 0.81
+
+
+def test_tighten_shortens_silence_only(tmp_path):
+    import wave
+    import numpy as np
+    sr = 44100
+    tone = (8000 * np.sin(2 * np.pi * 220 * np.arange(sr) / sr)).astype(np.int16)
+    x = np.concatenate([np.zeros(sr, np.int16), tone, np.zeros(sr, np.int16), tone, np.zeros(sr, np.int16)])
+    p = tmp_path / "a.wav"
+    with wave.open(str(p), "wb") as f:
+        f.setnchannels(1), f.setsampwidth(2), f.setframerate(sr)
+        f.writeframes(x.tobytes())
+    tts.tighten(p, max_gap=0.2)
+    assert 2.15 <= duration(p) <= 2.4

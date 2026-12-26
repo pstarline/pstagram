@@ -29,6 +29,12 @@ HOOK_WINDOW, MAX_BEAT, TAIL = 3.0, 4.0, 0.4
 AI_NOTE = "🔊 AI 음성으로 제작한 영상입니다."
 
 
+def scene_class(plan: dict):
+    """plan 에 들어 있는 2D 플랫 장면 (carry | vanish)."""
+    from . import carry, vanish
+    return next((cls for cls in (carry.Scene, vanish.Scene) if plan.get(cls.KEY)), None)
+
+
 def load_plan(work: Path) -> dict:
     return json.loads((work / "plan.json").read_text(encoding="utf-8"))
 
@@ -57,11 +63,10 @@ def validate(plan: dict) -> list[str]:
         errs.append(f"해시태그 {len(plan['hashtags'])}개 > {skilltools.HASHTAG_CAP}")
     if len(plan.get("hooks") or []) < 3:
         errs.append("훅 후보 3개가 필요 (/ig-reel 1단계)")
-    if plan.get("carry"):
-        from .carry import ACTS
+    if cls := scene_class(plan):
         acts = [b.get("act") for b in beats]
-        if acts != ACTS:
-            errs.append(f"carry 장면은 비트의 act 순서가 {ACTS} 여야 함 (현재 {acts})")
+        if acts != cls.ACTS:
+            errs.append(f"{cls.KEY} 장면은 비트의 act 순서가 {cls.ACTS} 여야 함 (현재 {acts})")
     return errs
 
 
@@ -102,8 +107,8 @@ def checks(plan: dict, beats: list[tts.Beat], total: float) -> list[str]:
             notes.append(f"WARN beat {b.index} 발음 의심 {b.match:.2f}: '{b.text}' → '{b.heard}'")
     hook_words = {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", beats[0].text)}
     last_words = {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", beats[-1].text)}
-    # 한국어는 조사가 붙으므로 '이유'와 '이유만'도 같은 단어로 본다
-    if not any(a.startswith(b) or b.startswith(a) for a in hook_words for b in last_words):
+    # 한국어는 조사·어미가 붙으므로 앞 두 글자가 같으면 같은 단어로 본다 ('이유'/'이유만', '사라져요'/'사라진')
+    if not any(a[:2] == b[:2] for a in hook_words for b in last_words):
         notes.append("WARN 루프 없음: 마지막 문장이 훅의 단어를 다시 말하지 않음")
     if not 15 <= total <= 45:
         notes.append(f"WARN 길이 {total:.1f}s (권장 15~45s)")
@@ -120,20 +125,25 @@ def _prepare(work: Path):
     texts = [b["text"] for b in plan["beats"]]
     base = float(plan.get("speed", 1.05))
     speeds = [float(b.get("speed", base)) for b in plan["beats"]]  # 비트별 속도 (훅만 빠르게 등)
-    voice_path, beats = tts.synth_beats(texts, work, voice=plan.get("voice", "F1"), speed=speeds)
-    return plan, voice_path, beats, beats[-1].end + TAIL
+    voice_path, beats = tts.synth_beats(texts, work, voice=plan.get("voice", "F1"), speed=speeds,
+                                         tight=bool(plan.get("tight")), gap=float(plan.get("gap", 0.12)))
+    return plan, voice_path, beats, beats[-1].end + float(plan.get("tail", TAIL))
 
 
 def preview(cfg: Config, work: Path) -> dict:
     """전체 렌더 전 승인용: 실제 음성 타이밍의 핵심 프레임 + 겹침·발 미끄러짐 검사 (영상은 만들지 않는다)."""
-    from . import carry
-    plan, _, beats, total = _prepare(work)
-    if not plan.get("carry"):
-        raise SystemExit("preview 는 carry 장면만 지원합니다.")
-    sc = carry.Scene(plan, beats, [w for b in beats for w in b.words], total)
-    bad = carry.audit(sc)
+    from . import carry, sound
+    plan, voice_path, beats, total = _prepare(work)
+    cls = scene_class(plan)
+    if not cls:
+        raise SystemExit("preview 는 2D 플랫 장면(carry, vanish)만 지원합니다.")
+    sc = cls(plan, beats, [w for b in beats for w in b.words], total)
+    bad = sc.audit()
     keys = carry.stills(sc, work / "preview")
-    plan = _finish(work, plan, beats, total, render.pick_music(cfg.music_dir))
+    music = render.pick_music(cfg.music_dir)
+    if music or plan.get("bgm"):
+        sound.mixdown(work, voice_path, music, total)
+    plan = _finish(work, plan, beats, total, music)
     plan["preview"] = {"audit": bad, "keys": [(n, round(t, 2), p.name) for n, t, p in keys]}
     return plan
 
@@ -143,10 +153,10 @@ def build(cfg: Config, work: Path) -> dict:
     plan, voice_path, beats, total = _prepare(work)
     words = [w for b in beats for w in b.words]
     music = render.pick_music(cfg.music_dir)
-    if plan.get("carry"):
-        # 2D 플랫 장면 '떠안기' (reels/carry.py)
+    if cls := scene_class(plan):
+        # 2D 플랫 장면 (reels/carry.py, reels/vanish.py)
         from . import carry
-        carry.render(work, plan, beats, words, voice_path, total, music, cfg.music_volume)
+        carry.render(work, plan, beats, words, voice_path, total, music, cfg.music_volume, cls=cls)
     elif plan.get("scene3d"):
         # Blender 3D 장면 + 2D 오버레이 (reels/scene3d.py, reels/motion3d.py)
         from . import motion3d
@@ -185,7 +195,14 @@ def _finish(work, plan, beats, total, music):
     # 5) 캡션: 스킬 humanizer 로 정리 + 한국어 린트 + AI 표기 (Supertonic 라이선스 의무)
     clean, report = skilltools.humanize(plan.get("caption", ""))
     tags = [h.lstrip("#").replace(" ", "") for h in plan.get("hashtags", [])][: skilltools.HASHTAG_CAP]
-    final_caption = f"{clean.strip()}\n\n{AI_NOTE}\n\n" + " ".join(f"#{t}" for t in tags)
+    credit = None                                                       # 음악 출처
+    if music:
+        credit = plan.get("music_credit") or music.stem
+    elif plan.get("bgm"):
+        from .sound import SELF_MADE
+        credit = SELF_MADE
+    notes = AI_NOTE + (f"\n🎵 음악: {credit}" if credit else "")
+    final_caption = f"{clean.strip()}\n\n{notes}\n\n" + " ".join(f"#{t}" for t in tags)
     lint = skilltools.caption_lint_ko(clean, tags)
 
     plan["build"] = {
@@ -195,7 +212,7 @@ def _finish(work, plan, beats, total, music):
         "checks": checks(plan, beats, total),
         "caption_lint": lint,
         "humanizer": report,
-        "music": music.name if music else None,
+        "music": credit,
     }
     plan["caption_final"] = final_caption.strip()
     save_plan(work, plan)

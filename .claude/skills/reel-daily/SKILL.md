@@ -108,6 +108,12 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - 비트마다 `act`: hook → task → backlog → plans → refuse → explain → counter → deal → sentence → silence → same → ask.
 - `carry`: `title`(두 줄, `*별표*` 안은 금색), `ask1`, `yes`, `ask2`, `soft`, `reasons`([이유, 풀어주는 말] 3개),
   `give_in`, `one`(남는 한 문장), `cta`(두 줄).
+- `vanish`(`reels/vanish.py`, '사라짐': 알림이 쌓이는 방 → 이불 → 달력 → 창가의 달). 비트마다 `act`:
+  hook → late → notmean → delay → weary → quiet → notcold → rest → charge. 값: `title`, `messages`(알림 문구, 겹치지 않게 18개),
+  `reply`, `later`(5개), `calendar`, `muted`, `charging`, `cta`(두 줄, 둘째 줄 앞에 달 모양이 붙는다).
+- 계정(@yellowscarf.night) 설정: 노란 목도리 캐릭터, 음성 호흡 `"tight": true`, 문장 간격 `"gap"`, 끝 여백 `"tail"`.
+- BGM: `"bgm": "night"` 이면 직접 만든 곡(`reels/sound.py`)을 깐다. `assets/music/` 에 파일이 있으면 그 파일을 쓰고
+  출처는 `"music_credit"` 에 적는다. 목소리보다 7 LU 작게 **고정**하고 목소리가 나와도 줄이지 않는다. 출처는 캡션에 자동으로 들어간다.
 - **전체 렌더 전에 반드시** `python -m reels preview output/<폴더>` 로 핵심 프레임을 뽑아 사용자에게 보여주고 승인받는다.
   이 명령은 겹침·발 미끄러짐·순간이동도 검사한다. 하나라도 있으면 build 가 멈춘다.
 - 새 주제는 같은 부품(Walk, skeleton, draw_body, bubble, text)으로 새 장면을 만들고 `audit` 를 통과시킨다.

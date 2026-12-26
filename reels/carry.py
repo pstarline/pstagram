@@ -158,18 +158,24 @@ def mix(a, b, k):
 
 
 class Scene:
+    ACTS = ACTS
+    KEY = "carry"
+
     def __init__(self, plan: dict, beats: list[Beat], words: list[Word], total: float):
-        self.cfg, self.total = plan["carry"], total
+        self.cfg, self.total = plan[self.KEY], total
         self.T = {}
         for k, (b, pb) in enumerate(zip(beats, plan["beats"])):
             if pb.get("act"):
                 self.T[pb["act"]] = 0.0 if k == 0 else b.start
-        miss = [a for a in ACTS if a not in self.T]
+        miss = [a for a in self.ACTS if a not in self.T]
         if miss:
-            raise ValueError(f"carry 장면에 필요한 act 가 없음: {miss}")
-        T = self.T
+            raise ValueError(f"{self.KEY} 장면에 필요한 act 가 없음: {miss}")
         self.beats = {pb["act"]: b for b, pb in zip(beats, plan["beats"]) if pb.get("act")}
         self.chunks = subtitle_chunks(words)
+        self.setup()
+
+    def setup(self):
+        T = self.T
         # 물건이 건너오는 시각 (출발, 도착)
         self.yes = self.word("task", "네", T["task"] + 2.4)
         h1 = self.yes - 0.25
@@ -308,6 +314,12 @@ class Scene:
             x = lerp(x, stops[0] - 6, ramp(t, self.down + 0.85, self.down + 1.25))
         ticks = sum(t > self.cta + 0.35 + 0.35 * i for i in range(3))
         return x, lerp(0.4, 1.0, (x - stops[4]) / (stops[0] - stops[4])), ticks
+
+    def audit(self, fps=60):
+        return audit(self, fps)
+
+    def draw(self, c, t):
+        draw(c, self, t)
 
     def geometry(self, t):
         hero = self.hero(t)
@@ -520,6 +532,7 @@ def draw_face(c, p, mood, t, seed):
     c.save()
     c.arc(hx, hy, HEAD_R, 0, 7)
     c.clip()
+    hy += p.get("look_y", 0)                                           # 위아래 시선
     for s in (-1, 1):                                                  # 볼 (머리 밖으로 번지지 않게)
         g = cairo.RadialGradient(hx + ox + s * 47, hy + 25, 0, hx + ox + s * 47, hy + 25, 17)
         g.add_color_stop_rgba(0, 1, 0.45, 0.60, 0.55)
@@ -971,7 +984,7 @@ def draw_sub(c, sc, t):
 # ── 출력 ────────────────────────────────────────
 def frame(sc: Scene, t: float) -> cairo.ImageSurface:
     s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
-    draw(cairo.Context(s), sc, t)
+    sc.draw(cairo.Context(s), t)
     s.flush()
     return s
 
@@ -990,9 +1003,9 @@ def stills(sc: Scene, out: Path) -> list[tuple[str, float, Path]]:
 _SC: Scene | None = None
 
 
-def _init(args):
+def _init(cls, args):
     global _SC
-    _SC = Scene(*args)
+    _SC = cls(*args)
 
 
 def _bytes(i):
@@ -1000,25 +1013,25 @@ def _bytes(i):
 
 
 def render(work: Path, plan: dict, beats: list[Beat], words: list[Word], voice: Path, total: float,
-           music: Path | None = None, music_volume: float = 0.12, out_name: str = "final.mp4") -> Path:
-    sc = Scene(plan, beats, words, total)
-    bad = audit(sc)
+           music: Path | None = None, music_volume: float = 0.12, out_name: str = "final.mp4", cls=Scene) -> Path:
+    sc = cls(plan, beats, words, total)
+    bad = sc.audit()
     if bad:
         raise RuntimeError("겹침/발 미끄러짐 발견:\n" + "\n".join(bad[:20]))
-    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{W}x{H}", "-r", str(FPS),
-           "-i", "-", "-i", voice.name]
-    if music:
-        cmd += ["-stream_loop", "-1", "-i", str(music.resolve())]
-        af = (f"[1:a]aresample=44100,apad[v];[2:a]aresample=44100,volume={music_volume}[m];"
-              f"[v][m]amix=inputs=2:duration=first:dropout_transition=0[a]")
+    if music or plan.get("bgm"):
+        from . import sound
+        audio = sound.mixdown(work, voice, music, total)["path"]          # 고정 볼륨 BGM (덕킹 없음)
+        af = "[1:a]aresample=44100[a]"
     else:
-        af = "[1:a]aresample=44100,apad[a]"
-    af = af[:-len("[a]")] + ",loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]"   # 휴대폰에서 작게 들리지 않게
+        audio = voice
+        af = "[1:a]aresample=44100,apad,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]"
+    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{W}x{H}", "-r", str(FPS),
+           "-i", "-", "-i", audio.name]
     cmd += ["-filter_complex", af, "-map", "0:v", "-map", "[a]", "-t", f"{total:.3f}", "-c:v", "libx264",
             "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac",
-            "-b:a", "160k", "-movflags", "+faststart", out_name]
+            "-b:a", "192k", "-movflags", "+faststart", out_name]
     proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.PIPE)
-    with mp.get_context("spawn").Pool(max(1, (mp.cpu_count() or 2) - 1), _init, ((plan, beats, words, total),)) as pool:
+    with mp.get_context("spawn").Pool(max(1, (mp.cpu_count() or 2) - 1), _init, (cls, (plan, beats, words, total))) as pool:
         for buf in pool.imap(_bytes, range(math.ceil(total * FPS)), chunksize=4):
             proc.stdin.write(buf)
     proc.stdin.close()

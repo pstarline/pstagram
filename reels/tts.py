@@ -10,6 +10,7 @@ import logging
 import re
 import json
 import subprocess
+import wave
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -98,9 +99,32 @@ def align_words(text: str, heard: list[Word], dur: float) -> list[Word]:
     return out
 
 
+def tighten(path: Path, max_gap: float = 0.20, edge: float = 0.04) -> None:
+    """앞뒤 빈 소리를 자르고, 문장 사이 긴 침묵을 max_gap 으로 줄인다 (초반 이탈을 막는 빠른 호흡)."""
+    with wave.open(str(path), "rb") as f:
+        sr, ch, sw = f.getframerate(), f.getnchannels(), f.getsampwidth()
+        x = np.frombuffer(f.readframes(f.getnframes()), np.int16).reshape(-1, ch)
+    hop = sr // 100
+    n = len(x) // hop
+    rms = np.sqrt((x[:n * hop].astype(np.float64) ** 2).mean(axis=1).reshape(n, hop).mean(axis=1))
+    loud = np.flatnonzero(rms > rms.max() * 0.02)
+    if sw != 2 or not len(loud):
+        return
+    keep = np.zeros(n, bool)
+    e, half = max(1, round(edge * 100)), max(1, round(max_gap * 50))
+    keep[max(0, loud[0] - e):loud[-1] + 1 + 2 * e] = True
+    for a, b in zip(loud, loud[1:]):
+        if b - a > 2 * half:
+            keep[a + 1 + half:b - half] = False
+    out = x[:n * hop].reshape(n, hop, ch)[keep].reshape(-1, ch)
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(ch), f.setsampwidth(sw), f.setframerate(sr)
+        f.writeframes(out.tobytes())
+
+
 def synth_beats(texts: list[str], work: Path, voice: str = "F1", speed: float | list[float] = 1.05,
                 model: str = "supertonic-3", lang: str = "ko", gap: float = 0.12,
-                whisper_model: str = "small", min_match: float = 0.8) -> tuple[Path, list[Beat]]:
+                whisper_model: str = "small", min_match: float = 0.8, tight: bool = False) -> tuple[Path, list[Beat]]:
     """비트(문장)마다 따로 합성 → 정확한 비트 경계. 발음이 틀리면 속도를 바꿔 한 번 재합성."""
     tts = _tts(model)
     style = tts.get_voice_style(voice)
@@ -112,6 +136,8 @@ def synth_beats(texts: list[str], work: Path, voice: str = "F1", speed: float | 
         p = work / f"beat_{i}.wav"
         meta = work / f"beat_{i}.json"
         key = {"text": text, "speed": speeds[i], "voice": voice, "model": model}
+        if tight:
+            key["tight"] = True
         cached = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() and p.exists() else None
         if cached and cached.get("key") == key:
             # 같은 문장은 다시 합성하지 않는다: 합성 결과가 매번 조금씩 달라서 3D 렌더 캐시가 깨지기 때문
@@ -121,6 +147,8 @@ def synth_beats(texts: list[str], work: Path, voice: str = "F1", speed: float | 
         for sp in (() if best else (speeds[i], speeds[i] * 0.95)):
             wav, _ = tts.synthesize(text, style, lang=lang, speed=sp, total_steps=8, silence_duration=0.0)
             tts.save_audio(wav, str(p))
+            if tight:
+                tighten(p)
             heard_text, heard = transcribe(p, lang, whisper_model)
             m = similarity(text, heard_text)
             if best is None or m > best[0]:
