@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 USER = "사용자"
@@ -21,15 +23,17 @@ class Room:
     def __init__(self, path: Path):
         self.path = path
         self.log: list[dict] = []
+        self._lock = threading.Lock()  # 웹에서는 AI 가 말하는 중에 사용자가 끼어들 수 있다
         if path.exists():
             self.log = [json.loads(s) for s in path.read_text(encoding="utf-8").splitlines() if s.strip()]
 
-    def add(self, who: str, text: str) -> dict:
-        msg = {"who": who, "text": text}
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(msg, ensure_ascii=False) + "\n")
-        self.log.append(msg)
+    def add(self, who: str, text: str, **extra) -> dict:
+        msg = {"who": who, "text": text, "at": datetime.now().astimezone().isoformat(timespec="seconds"), **extra}
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(msg, ensure_ascii=False) + "\n")
+            self.log.append(msg)
         return msg
 
     def view(self, me: str) -> list[dict]:
@@ -43,17 +47,21 @@ class Room:
                 out.append({"role": role, "content": text})
         return out
 
-    def talk(self, members: list, turns: int) -> Iterator[dict]:
-        """마지막에 말한 AI 의 다음 멤버부터 번갈아 turns 번 말한다. 한 마디마다 바로 저장."""
-        if not self.log:
-            raise ValueError("빈 방입니다. 먼저 사용자의 말을 추가하세요.")
+    def next_speaker(self, members: list):
+        """마지막에 말한 AI 의 다음 멤버. 아직 아무도 안 했으면 첫 멤버."""
         names = [m.name for m in members]
         last = next((m["who"] for m in reversed(self.log) if m["who"] in names), None)
-        start = names.index(last) + 1 if last else 0
-        for i in range(turns):
-            member = members[(start + i) % len(members)]
+        return members[(names.index(last) + 1) % len(members)] if last else members[0]
+
+    def talk(self, members: list, turns: int) -> Iterator[dict]:
+        """번갈아 turns 번 말한다. 한 마디마다 바로 저장."""
+        if not self.log:
+            raise ValueError("빈 방입니다. 먼저 사용자의 말을 추가하세요.")
+        for _ in range(turns):
+            member = self.next_speaker(members)
             system = SYSTEM.format(me=member.name, user=USER,
-                                   others=", ".join(n for n in names if n != member.name))
+                                   others=", ".join(m.name for m in members if m is not member))
+            seen = len(self.log)  # 여기까지 읽고 답함 (웹의 '안 읽은 수')
             text = member.reply(system, self.view(member.name))
             text = re.sub(rf"^\[{re.escape(member.name)}\]\s*", "", text)
-            yield self.add(member.name, text)
+            yield self.add(member.name, text, seen=seen)

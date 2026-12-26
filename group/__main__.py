@@ -5,6 +5,7 @@
   python -m group talk                       # 말 없이 이어서 대화
   python -m group talk "주제" --room 릴스 --turns 10 --first muse
   python -m group show [--room 릴스]          # 지난 대화 보기
+  python -m group web [--lan]                # 브라우저 채팅 화면 (--lan: 같은 와이파이의 휴대폰에서도)
 """
 from __future__ import annotations
 
@@ -48,7 +49,16 @@ def main(argv=None):
     s = sub.add_parser("show")
     for x in (t, s):
         x.add_argument("--room", type=room_name, default="main")
+    w = sub.add_parser("web")
+    w.add_argument("--port", type=int, default=8000)
+    w.add_argument("--lan", action="store_true", help="같은 네트워크의 다른 기기에서도 접속 허용")
     args = p.parse_args(argv)
+
+    if args.cmd == "web":
+        from .web import serve
+        load_dotenv(ROOT / ".env")
+        serve(ROOMS, args.port, args.lan)
+        return
 
     room = Room(ROOMS / f"{args.room}.jsonl")
     if args.cmd == "show":
