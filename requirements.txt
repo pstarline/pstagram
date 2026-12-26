@@ -6,3 +6,4 @@ faster-whisper>=1.1    # 로컬 전사/단어 타이밍
 numpy
 pycairo
 bpy  # Blender 3D 장면 (reels/scene3d.py), Python 3.13
+anthropic>=2.0       # Muse·Claude 그룹 채팅 (group/)

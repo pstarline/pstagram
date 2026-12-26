@@ -57,6 +57,19 @@ python -m reels publish output/<폴더>
 - `.env`: `IG_USER_ID`, `IG_ACCESS_TOKEN` (게시할 때만). 발급은 Facebook 로그인 방식(graph.facebook.com),
   권한 `instagram_basic`, `instagram_content_publish`, `pages_read_engagement`.
 
+## Muse·Claude 그룹 채팅
+Meta Muse 와 Claude 가 한 방에서 번갈아 말하고, 나도 끼어들 수 있다. 릴스 파이프라인과 별개이며,
+**유료 외부 API 두 개**를 쓴다. `.env` 에 `ANTHROPIC_API_KEY` 와 `MODEL_API_KEY`(https://dev.meta.ai)를 넣는다.
+```bash
+python -m group talk "릴스 훅은 질문형이 나을까, 단정형이 나을까?"   # 6마디 대화
+python -m group talk "나는 단정형이 좋던데"      # 끼어들고 이어서 대화
+python -m group talk --turns 10                # 말 없이 이어서
+python -m group talk "새 주제" --room 주식 --first muse
+python -m group show --room 주식
+```
+대화는 `output/groups/<방>.jsonl` 에 저장된다(git 제외). 방의 전체 대화가 매번 두 회사 API 로 전송되니
+개인정보는 쓰지 말 것. 대화가 길수록 한 마디 비용이 늘어서, 주제가 바뀌면 새 방을 쓰는 편이 싸다.
+
 ## 테스트
 ```bash
 python -m pytest -q    # 외부 API 없이, 설치된 스킬 도구를 실제로 호출
