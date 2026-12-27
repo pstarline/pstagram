@@ -136,7 +136,7 @@ def preview(cfg: Config, work: Path) -> dict:
     plan, voice_path, beats, total = _prepare(work)
     cls = scene_class(plan)
     if not cls:
-        raise SystemExit("preview 는 2D 플랫 장면(carry, vanish)만 지원합니다.")
+        raise SystemExit("preview 는 2D 합성 장면(carry, vanish, film)만 지원합니다.")
     sc = cls(plan, beats, [w for b in beats for w in b.words], total)
     bad = sc.audit()
     keys = carry.stills(sc, work / "preview")
