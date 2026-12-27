@@ -79,9 +79,14 @@ class Scene(vanish.Scene):
         cur = self.shot(t)
         i = self.shots.index(cur)
         k = ramp(t, cur[1], cur[1] + (0.45 if cur[0] == "empty" else FADE)) if i else 1.0
-        if k < 1:
-            self.paint_shot(c, self.shots[i - 1], t)
-        self.paint_shot(c, cur, t, k)
+        if k == 1 or cur[0] == "empty":                                    # 사라지는 컷만 겹쳐서 스르르 바꾼다
+            if k < 1:
+                self.paint_shot(c, self.shots[i - 1], t)
+            self.paint_shot(c, cur, t, k)
+        else:                                                              # 나머지는 어두워졌다 밝아진다: 겹치면 캐릭터끼리 뚫고 지나간다
+            self.paint_shot(c, self.shots[i - 1] if k < 0.4 else cur, t)
+            c.set_source_rgba(*NIGHT, 0.92 * (k / 0.4 if k < 0.4 else (1 - k) / 0.6))
+            c.paint()
         if cur[0] == "empty":
             self.sparkle(c, t - self.gone)
         for y0, y1, a in ((0, 640, 0.66), (H, 1210, 0.80)):                # 제목·자막이 또렷하게 위아래를 어둡게
@@ -124,6 +129,14 @@ class Scene(vanish.Scene):
         c.translate(0, -CARDS_UP)
         super().draw_cards(c, t)
         c.restore()
+
+    def calendar(self, t):
+        """컷이 바뀌면 그 자리에 휴대폰이 온다: vanish 처럼 떨어뜨리지 않고, 화면이 어두워지기 전에 사라지게 한다."""
+        cal, end = super().calendar(t), self.T["quiet"] + 0.4 * FADE
+        if cal is None or t >= end:
+            return None
+        out = clamp((t - (end - 0.28)) / 0.28)
+        return 40 * out * out, cal[1], 1 - out
 
     def draw_calendar(self, c, t):
         c.save()

@@ -318,6 +318,24 @@ def test_film_shows_each_shot_in_its_act(tmp_path):
     assert mid == sorted(mid) and len(set(mid)) == len(mid)                 # 컷마다 정한 배경색(빨강 값)이 순서대로 보인다
 
 
+def test_film_dips_to_dark_between_shots_without_mixing_them(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry, film
+    sc = _film_scene(tmp_path)
+    red = lambda t: bytes(carry.frame(sc, t).get_data())[960 * 1080 * 4 + 1000 * 4 + 2]
+    for (_, a, b), (sid, a2, b2) in zip(sc.shots, sc.shots[1:]):
+        if sid != "empty":                                                  # 사라지는 컷만 겹쳐 넘어간다
+            assert red(a2 + 0.4 * film.FADE) < 0.5 * max(red((a + b) / 2), 20)
+
+
+def test_film_calendar_is_gone_before_the_phone_shot(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import film
+    sc = _film_scene(tmp_path)
+    q = sc.T["quiet"]
+    assert sc.calendar(q - 0.5)[2] == 1 and sc.calendar(q + 0.4 * film.FADE) is None
+
+
 def test_film_reports_overlay_on_round_head(tmp_path):
     pytest.importorskip("cairo")
     sc = _film_scene(tmp_path)
@@ -377,3 +395,42 @@ def test_puppet_restores_still_colours(tmp_path):
     back = P.restore(clip, img, (213, 380))
     assert np.abs(vivid - img).mean() > 8
     assert np.abs(back[-1] - img).mean() < 3
+
+
+def test_puppet_refaces_moving_head_with_reference_face(tmp_path):
+    P = _puppet()
+    import numpy as np
+    img, blank = _doll(P)
+    P.save(img, tmp_path / "ref.png")
+    face, head = P.Face(tmp_path / "ref.png"), (213, 443, P.REF_D)
+    frames, blinks = [], (4, 5)
+    for i in range(10):
+        f, dx = blank.copy(), 2 * i
+        for x in (190, 250):                                                # Wan 이 키운 눈과 없던 눈썹
+            eye = P.ellipse(f.shape, x + dx, 441, 15, 2 if i in blinks else 24, 0.1)[..., None]
+            brow = P.ellipse(f.shape, x + dx, 405, 11, 3, 0.2)[..., None] * (i > 5)
+            f = f * (1 - np.maximum(eye, brow)) + 14 * np.maximum(eye, brow)
+        frames.append(f)
+    t, shut = P.track(np.stack(frames), head)
+    assert np.abs(t[:, 0] - (220 + 2 * np.arange(10))).max() < 2.5 and np.abs(t[:, 1] - 441).max() < 1.5
+    assert [i for i in range(10) if shut[i] == 1] == list(blinks)
+    out, at, _ = P.wipe(np.stack(frames), head, face)
+    assert out[8, 395:415, 180:290].min() > 150                             # 눈썹까지 지워졌다
+    x, y, deg, gap = at[8]
+    done = face.draw(out[8].copy(), x, y, P.REF_D, deg=deg)
+    ys, _ = np.where(done[415:475, 180:235].mean(-1) < 60)
+    assert np.ptp(ys) + 1 < 34                                              # 48 이던 눈이 기준 크기로
+
+
+def test_puppet_nestle_moves_head_and_keeps_the_rest_still():
+    P = _puppet()
+    import numpy as np
+    yy, xx = np.mgrid[0:1024, 0:576]
+    still = np.stack([yy / 5, xx / 3, (yy + xx) / 8], -1).astype(np.float32)
+    v, t, shut = P.nestle(still, (180, 483), 158, 2.0)
+    assert len(v) == len(t) == len(shut) == 61
+    assert np.abs(v[-1, :330] - still[:330]).max() < 1e-3 and np.abs(v[-1, 570:] - still[570:]).max() < 1e-3   # 배경과 앞 이불은 그대로
+    moved = t[-1, 1] - t[0, 1]
+    assert 4 < moved < 9 and abs((still[470, 180, 0] - v[-1, 470, 180, 0]) * 5 - moved) < 0.3                  # 머리와 얼굴이 같이 움직인다
+    assert shut[0] == 0 and shut[-1] == 1
+
