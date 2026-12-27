@@ -30,9 +30,9 @@ AI_NOTE = "🔊 AI 음성으로 제작한 영상입니다."
 
 
 def scene_class(plan: dict):
-    """plan 에 들어 있는 2D 플랫 장면 (carry | vanish) 또는 Wan 컷 장면 (film)."""
-    from . import carry, film, vanish
-    return next((cls for cls in (carry.Scene, vanish.Scene, film.Scene) if plan.get(cls.KEY)), None)
+    """plan 에 들어 있는 2D 플랫 장면 (carry | vanish) 또는 Wan 컷 장면 (film | places)."""
+    from . import carry, film, places, vanish
+    return next((cls for cls in (carry.Scene, vanish.Scene, film.Scene, places.Scene) if plan.get(cls.KEY)), None)
 
 
 def load_plan(work: Path) -> dict:
@@ -136,7 +136,7 @@ def preview(cfg: Config, work: Path) -> dict:
     plan, voice_path, beats, total = _prepare(work)
     cls = scene_class(plan)
     if not cls:
-        raise SystemExit("preview 는 2D 합성 장면(carry, vanish, film)만 지원합니다.")
+        raise SystemExit("preview 는 2D 합성 장면(carry, vanish, film, places)만 지원합니다.")
     sc = cls(plan, beats, [w for b in beats for w in b.words], total)
     bad = sc.audit()
     keys = carry.stills(sc, work / "preview")

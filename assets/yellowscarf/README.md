@@ -4,3 +4,4 @@
 - `stills/`: 2편에 쓴 정지 컷 (576x1024). 새 컷의 `image`/`guide` 밑그림으로 다시 쓴다.
 - `motion_jobs.json`: 2편에서 실제로 쓴 Wan 움직임 작업. `clip_jobs.json`: 그 결과를 30fps 컷으로 바꾼 설정.
   경로는 파일 이름만 적었다. 쓸 때 전체 경로로 바꾼다.
+- 3편: `stills/friends_blank.png`(얼굴 지운 친구들, `tools/wan/troupe.py` 입력), `stills/ch_desk.png`, `ch_home.png`, `ch_end.png`.

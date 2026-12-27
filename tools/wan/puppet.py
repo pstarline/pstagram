@@ -111,7 +111,8 @@ class Face:
 
     def draw(self, img, x, y, D, mood="smile", blush=1.0, squeeze=(1.0, 1.0), blink=0.0, deg=0.0):
         """두 눈의 가운데를 (x, y) 에 두고 얼굴 전체를 그린다. squeeze 는 고개를 돌려 좁아 보이는 쪽(왼, 오른)의 비율,
-        blink 는 0(뜸)~1(감음), deg 는 고개 기울기."""
+        blink 는 0(뜸)~1(감음), deg 는 고개 기울기.
+        mood: smile(기준), flat(담담하게 다문 입), sad."""
         k = D / REF_D
         c, s = np.cos(np.deg2rad(deg)), np.sin(np.deg2rad(deg))
         for n, (ox, oy) in self.offset.items():
@@ -119,7 +120,7 @@ class Face:
             eye, sad = n[:3] == "eye", mood == "sad" and n == "mouth"
             ox, oy = ox * side, oy + (0.018 * blink if eye else 0)
             sx = k * (side if n[:3] in ("eye", "blu") else 1.0) * (1 + 0.15 * blink if eye else 1)
-            sy = k * (max(1 - blink, 0.14) if eye else 0.8 if sad else 1.0)
+            sy = k * (max(1 - blink, 0.14) if eye else 0.8 if sad else 0.3 if mood == "flat" and n == "mouth" else 1.0)
             self.stamp(img, n, x + D * (ox * c - oy * s), y + D * (ox * s + oy * c), sx, sy, deg, blush if n[0] == "b" else 1.0, sad)
         return img
 
@@ -411,6 +412,33 @@ def nestle(blank, eyes, D, seconds, sink=7, top=60, bottom=60, close=1.0):
             f[a:b, :, c] = nd.map_coordinates(coef[c], [(yy - d * w)[a:b], xx[a:b]], order=3, prefilter=False, mode="nearest")
     t = np.stack([np.full(len(n), x), y + dy, np.zeros(len(n)), np.full(len(n), REF_GAP)], 1)
     return out.clip(0, 255), t, ease(close, close + 0.35)
+
+
+def unify(img, heads, face, blush=0.75, scarf=True):
+    """새 정지 컷의 얼굴을 기준 얼굴로 바꾼다. → (얼굴 없는 그림, 얼굴 그린 그림, 맞춘 머리 [(x, y, 지름)]).
+    heads = [(머리 x, y, 지름, 두 눈 가운데의 dx, dy(지름 비율))]. 눈을 찾지 않으므로 Wan 이 얼굴을 삐뚤게 그렸어도 된다."""
+    blank, fitted = img.copy(), []
+    yy, xx = np.mgrid[0:img.shape[0], 0:img.shape[1]].astype(np.float32)
+    for X, Y, D, *_ in heads:
+        rim = outline(blank[None], (X, Y, D))[0]
+        u, v = (xx - rim[0]) / rim[2], (yy - rim[1]) / rim[3]
+        q, yarn = np.hypot(u, v), _scarf(blank, rim) if scarf else np.zeros(img.shape[:2], bool)
+        use = (q < 0.9) & (np.hypot(u / 0.8, (v - 0.14) / 0.52) >= 1) & ~yarn
+        terms = np.stack([u ** a * v ** b for a in range(4) for b in range(4 - a)], -1)
+        T, C = terms[use], blank[use]
+        for _ in range(4):                                                  # 자리를 벗어난 눈·입 조각은 버리며 맞춘다
+            fit = np.linalg.lstsq(T, C, rcond=None)[0]
+            e = np.abs(T @ fit - C).max(1)
+            T, C = T[k := e < max(3 * np.median(e), 6)], C[k]
+        lo, hi = np.percentile(C, (0.5, 99.5), axis=0)
+        m = ((0.97 - q) / 0.14).clip(0, 1)
+        m = (m * m * (3 - 2 * m) * (1 - nd.gaussian_filter(yarn.astype(np.float32), 1.0)))[..., None]
+        blank = blank * (1 - m) + (terms @ fit).clip(lo * 0.92, hi) * m
+        fitted.append((float(rim[0]), float(rim[1]), float(2 * rim[2])))
+    out = blank.copy().astype(np.float32)
+    for (x, y, d), (*_, dx, dy) in zip(fitted, heads):
+        face.draw(out, x + dx * d, y + dy * d, d, "smile", blush)
+    return blank, out, fitted
 
 
 def clip(src, still, head, out, seconds, face, mood="smile", blush=0.7, skip=3, until=None, pingpong=False, down=0):

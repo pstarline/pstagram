@@ -348,6 +348,68 @@ def test_film_reports_overlay_on_round_head(tmp_path):
     assert sc.head_hits(t) == []
 
 
+# ── places: 좌우 대비 → 세 장소 → 큰 문장 ────────────────
+PLACES = dict(title=["장소마다", "*성격이 달라지는* 사람"],
+              heads=dict(friends=[579, 887, 180], desk=[544, 844, 236], home=[322, 943, 187], end=[402, 1127, 152]),
+              pals=dict(blue=[180, 1000, 143], pink=[939, 1020, 131]),
+              loud_small=[["그래서 있잖아!", 238, 644, 36, 1], ["ㅋㅋㅋㅋ", 130, 460, 36, 0], ["진짜?!", 410, 460, 36, 0]],
+              loud=[["그래서 있잖아!", 535, 592, 42, "hero"], ["ㅋㅋㅋㅋㅋ", 190, 748, 42, "blue"], ["또 해줘!", 760, 478, 38, None]],
+              brief=["네, 확인했습니다.", "네.", "…"], final=["전부 *진짜 나*예요", "배터리만 다를 뿐이에요"],
+              cta=["어디서 제일 말이 많아져요?", "친구 / 직장 / 집"])
+
+
+def _places_scene(tmp_path, tail=4.6, frames=0, **cfg):
+    from PIL import Image
+
+    from reels import places
+    for i, sid in enumerate(("friends", "desk", "home", "end")):
+        Image.new("RGB", (108, 192), (60 * i, 40, 90)).save(tmp_path / f"{sid}.png")
+        for k in range(frames):
+            (tmp_path / sid).mkdir(exist_ok=True)
+            Image.new("RGB", (108, 192), (0, 20 * k, 0)).save(tmp_path / sid / f"{k + 1:04d}.jpg")
+    says = ["친구들 앞에선 제일 시끄러운데, 집에만 오면 말이 없어져요.", "분위기를 띄우고,", "조용하고 진지해져요.", "아무 말도 하기 싫어져요.",
+            "가식이라서가 아니에요.", "사람마다 꺼내는 면이 다를 뿐이에요.", "전부 진짜 나예요. 배터리만 다를 뿐이에요."]
+    beats, t = [], 0.0
+    for i, s in enumerate(says):
+        d = 0.33 * len(s.split()) + 0.4
+        beats.append(tts.Beat(i, s, t, t + d, tts.align_words(s, [], d) and [W(w.text, w.start + t, w.end + t) for w in tts.align_words(s, [], d)], s, 1.0))
+        t += d + 0.5
+    plan = {"places": PLACES | {"dir": str(tmp_path)} | cfg, "beats": [{"act": a} for a in places.Scene.ACTS]}
+    return places.Scene(plan, beats, [w for b in beats for w in b.words], beats[-1].end + tail)
+
+
+def test_places_has_no_overlap_and_holds_the_last_line(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _places_scene(tmp_path)
+    assert sc.audit(fps=30) == []
+    assert sc.total - sc.ask >= 3 and sc.ask - 0.25 - sc.second >= 2         # 댓글 질문 3초 이상, 큰 문장 2초 이상
+    assert "마지막 문장이" in " ".join(_places_scene(tmp_path, tail=2.0).audit(fps=5))
+
+
+def test_places_audit_catches_bubble_on_head_and_missing_shot(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _places_scene(tmp_path, loud=[["그래서 있잖아!", 579, 780, 42, "hero"]])
+    (tmp_path / "home.png").unlink()
+    bad = " ".join(sc.audit(fps=10))
+    assert "말풍선1-머리 겹침" in bad and "컷 없음: home" in bad
+
+
+def test_places_clip_plays_back_and_forth(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _places_scene(tmp_path, frames=4)
+    seen = [bytes(sc.picture("desk", (i + 0.5) / 30).get_data())[1] for i in range(8)]
+    assert seen[:4] == sorted(seen[:4]) and seen[4:7] == seen[2::-1] and seen[7] == seen[1]
+
+
+def test_places_first_frame_has_title_contrast_and_subtitle(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry
+    sc = _places_scene(tmp_path)
+    assert {"제목", "말풍선1", "말풍선2", "자막"} <= set(sc.layout(0.0)) and set(sc.heads(0.0)) == {"왼쪽 머리", "오른쪽 머리"}
+    for _, t in sc.key_times():
+        carry.frame(sc, t)
+
+
 # ── puppet: 기준 얼굴 옮기기, 색 되돌리기 ──────────────
 def _puppet():
     pytest.importorskip("scipy")
@@ -434,3 +496,19 @@ def test_puppet_nestle_moves_head_and_keeps_the_rest_still():
     assert 4 < moved < 9 and abs((still[470, 180, 0] - v[-1, 470, 180, 0]) * 5 - moved) < 0.3                  # 머리와 얼굴이 같이 움직인다
     assert shut[0] == 0 and shut[-1] == 1
 
+
+
+def test_puppet_unify_replaces_a_crooked_face(tmp_path):
+    P = _puppet()
+    import numpy as np
+    img, blank = _doll(P)
+    P.save(img, tmp_path / "ref.png")
+    bad = blank.copy()
+    for x, y in ((190, 455), (262, 430), (240, 480)):
+        k = P.ellipse(bad.shape[:2], x, y, 12, 16, 0.3)[..., None]
+        bad = bad * (1 - k) + np.float32([20, 15, 20]) * k
+    clean, out, heads = P.unify(bad, [(213, 443, 200, 0.03, 0.0)], P.Face(tmp_path / "ref.png"), scarf=False)
+    assert np.abs(clean - blank)[380:500, 140:290].mean() < 3               # 삐뚤어진 얼굴이 자국 없이 사라진다
+    assert abs(heads[0][2] - 200) < 8
+    ys, xs = np.where(out.mean(-1)[380:500, 120:300] < 60)
+    assert np.ptp(xs) / 200 < 0.45 and len(xs) > 50

@@ -37,6 +37,17 @@ def _surface(path: str):
     return cairo.ImageSurface.create_for_data(px, cairo.FORMAT_RGB24, W, H), px
 
 
+def plated_sub(c, sc, t):
+    """흰 캐릭터·노란 목도리 위에서도 읽히게 자막 뒤에 어두운 판을 깐다."""
+    ch = next((ch for ch in sc.chunks if ch[0].start - 0.04 <= t < ch[-1].end + 0.22), None)
+    if ch:
+        w = min(vanish.width(" ".join(x.text.rstrip(".,") for x in ch), 62), vanish.SAFE_R - 80) + 64
+        vanish.rrect(c, CX - w / 2, 1330, w, 92, 30)
+        c.set_source_rgba(*NIGHT, 0.66)
+        c.fill()
+    vanish.draw_sub(c, sc, t)
+
+
 class Scene(vanish.Scene):
     KEY = "film"
     CARD_FADE = (636, 12)              # 올려 둔 알림이 제목에 닿기 전에 사라지게
@@ -154,14 +165,7 @@ class Scene(vanish.Scene):
             vanish.text(c, self.cfg["muted"], x, y + 62, 40, (0.85, 0.88, 1.0), alpha=a)
 
     def draw_subtitle(self, c, t):
-        """흰 캐릭터·노란 목도리 위에서도 읽히게 자막 뒤에 어두운 판을 깐다."""
-        ch = next((ch for ch in self.chunks if ch[0].start - 0.04 <= t < ch[-1].end + 0.22), None)
-        if ch:
-            w = min(vanish.width(" ".join(x.text.rstrip(".,") for x in ch), 62), vanish.SAFE_R - 80) + 64
-            vanish.rrect(c, CX - w / 2, 1330, w, 92, 30)
-            c.set_source_rgba(*NIGHT, 0.66)
-            c.fill()
-        super().draw_subtitle(c, t)
+        plated_sub(c, self, t)
 
     # ── 검사 ─────────────────────────────────────
     def layout(self, t):

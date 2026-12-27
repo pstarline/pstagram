@@ -137,6 +137,18 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - 평면 그림을 `image` 로 넣으면 색이 튀고 팔이 변한다. `image` 에는 Wan 이 만든 입체 정지 컷만 넣는다.
 - 캐릭터 문구 "smooth white ball like a snowman" 을 유지한다. "bald", "humanoid" 를 쓰면 귀가 생긴다.
 
+## 화면: 장소마다 다른 나 (`places`)
+`film` 처럼 Wan 컷 위에 글자를 얹지만 이야기 틀이 다르다: 좌우 대비(훅) → 장소 1·2·3 → 세 칸 → 큰 문장 → 댓글 질문.
+비트의 `act`: hook → friends → work → home → fake → sides → same. 컷 id: friends, desk, home, end (`places.dir`).
+- 값: `title`, `heads`, `pals`(친구들 머리), `loud_small`/`loud`(말풍선 [글, 가운데 x, 윗변 y, 크기, 말한 사람]), `brief`(점점 짧아지는 3개), `final`(두 줄), `cta`(두 줄).
+- 첫 프레임부터 제목·대비·자막이 다 떠 있다. 큰 문장 2초, 질문 3초를 못 채우면 검사가 막는다 → `tail` 을 늘린다.
+- 여러 명이 나오는 컷은 Wan 에게 움직임을 맡기지 말고 `tools/wan/troupe.py` 로 정지 컷을 층으로 나눠 움직인다 (발 고정).
+- 새 정지 컷은 `puppet.unify` 로 얼굴부터 기준 얼굴로 바꾼 뒤 움직임을 만든다. 입은 `mood`: smile / flat(담담).
+
+## Muse 지시서로 만드는 날 (예약 실행)
+`episodes/<slug>/script.md` 의 대본을 그대로 읽히고, 맨 아래 수정안을 우선한다. 승인 대신 키프레임을 직접 보고 고친다.
+끝나면 `episodes/<slug>/` 에 output.mp4, cover.jpg, plan.json 을 넣고 status.json 을 `video_ready`, owner `muse` 로 바꾼다. 게시는 Muse 가 한다.
+
 ## 화면: Blender 3D 장면 (예전)
 plan.json 에 `scene3d` 를 넣으면 `reels/scene3d.py`(Blender, Cycles CPU, 로컬)가 장면을 렌더하고
 `reels/motion3d.py` 가 고정 제목·물건/유령 라벨·자막을 얹는다. 고정 카메라, 어두운 타일 벽, 반사 바닥,
