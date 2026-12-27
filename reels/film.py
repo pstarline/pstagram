@@ -21,6 +21,7 @@ from .carry import CX, FPS, H, W, clamp, ease, ramp
 SHOTS = [("sit", "hook"), ("empty", None), ("phone", "late"), ("blanket", "notmean"), ("lump", "delay"),
          ("off", "quiet"), ("moon", "notcold"), ("close", "charge")]
 FADE = 0.22
+PUSH = 0.02                           # 컷마다 아주 느린 밀기
 CARDS_UP, CALENDAR_UP = 230, 160      # vanish 의 알림·달력 자리를 휴대폰 위로 올리는 높이
 NIGHT = (0.025, 0.03, 0.075)
 
@@ -64,7 +65,7 @@ class Scene(vanish.Scene):
 
     def paint_shot(self, c, shot, t, alpha=1.0):
         sid, a, b = shot
-        z = 1.0 + 0.035 * clamp((t - a) / max(b - a, 0.1))                 # 아주 느린 밀기
+        z = 1.0 + PUSH * clamp((t - a) / max(b - a, 0.1))                 # 아주 느린 밀기
         c.save()
         c.translate(CX, 900)
         c.scale(z, z)
@@ -112,8 +113,10 @@ class Scene(vanish.Scene):
 
     # ── 얹는 것의 자리 ───────────────────────────
     def hero(self, t):
-        """말풍선 꼬리가 향할 머리 위치. 컷마다 plan 에 적어 둔다: heads[id] = [x, y, 반지름]."""
-        x, y, r = self.cfg["heads"][self.shot(t)[0]]
+        """말풍선 꼬리가 향할 머리 위치. 컷마다 plan 에 적어 둔다: heads[id] = [x, y, 반지름].
+        머리가 멀면 tips[id] 로 꼬리 끝만 가까이 당긴다."""
+        sid = self.shot(t)[0]
+        x, y, r = self.cfg.get("tips", {}).get(sid) or self.cfg["heads"][sid]
         return dict(head=(x, y + vanish.HEAD_R - r), cocoon=0.0)
 
     def draw_cards(self, c, t):
@@ -154,18 +157,26 @@ class Scene(vanish.Scene):
             if n in r:
                 x0, y0, x1, y1 = r[n]
                 r[n] = (x0, y0 - up, x1, y1 - up)
-        sid = self.shot(t)[0]
-        if sid not in ("empty", "off"):
-            x, y, q = self.cfg["heads"][sid]
-            q *= 0.8                                                       # 둥근 머리라 사각형 모서리는 뺀다
-            r["머리"] = (x - q, y - q, x + q, y + q)
         return r
+
+    def head_hits(self, t):
+        """둥근 머리와 겹치는 얹는 것들. 느린 확대까지 넣어 원과 사각형의 거리를 잰다."""
+        sid, a, b = self.shot(t)
+        if sid in ("empty", "off"):
+            return []
+        z = 1.0 + PUSH * clamp((t - a) / max(b - a, 0.1))
+        x, y, q = self.cfg["heads"][sid]
+        x, y, q = CX + (x - CX) * z, 900 + (y - 900) * z, q * z
+        gap = lambda r: math.hypot(max(r[0] - x, x - r[2], 0), max(r[1] - y, y - r[3], 0))
+        return [(n, q - gap(r)) for n, r in self.layout(t).items() if gap(r) < q - 1]
 
     def points(self, t):
         return {}
 
     def audit(self, fps=60):
         bad = super().audit(fps)
+        for i in range(int(self.total * fps)):
+            bad += [f"{i / fps:.2f}s {n}-머리 겹침 {d:.0f}px" for n, d in self.head_hits(i / fps)]
         for sid, _, _ in self.shots:
             n = self.count[sid]
             if not n and not (self.dir / f"{sid}.png").exists():

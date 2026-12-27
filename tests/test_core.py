@@ -316,3 +316,64 @@ def test_film_shows_each_shot_in_its_act(tmp_path):
     assert sc.shot(0.0)[0] == "sit" and sc.shot(sc.total)[0] == "close"
     mid = [bytes(carry.frame(sc, (a + b) / 2).get_data())[960 * 1080 * 4 + 1000 * 4 + 2] for _, a, b in sc.shots]
     assert mid == sorted(mid) and len(set(mid)) == len(mid)                 # 컷마다 정한 배경색(빨강 값)이 순서대로 보인다
+
+
+def test_film_reports_overlay_on_round_head(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _film_scene(tmp_path)
+    t = sc.T["late"] + 1.5
+    x0, y0, x1, y1 = sc.layout(t)["알림"]
+    r = 100
+    sc.cfg["heads"]["phone"] = [x0 - r * 0.6, y1 + r * 0.6, r]              # 원은 모서리에 닿는다
+    assert [n for n, _ in sc.head_hits(t)] == ["알림"]
+    sc.cfg["heads"]["phone"] = [x0 - r * 0.8, y1 + r * 0.8, r]              # 사각형으로는 겹쳐도 원은 떨어져 있다
+    assert sc.head_hits(t) == []
+
+
+# ── puppet: 기준 얼굴 옮기기, 색 되돌리기 ──────────────
+def _puppet():
+    pytest.importorskip("scipy")
+    import sys
+    sys.path.insert(0, str(Path(__file__).parents[1] / "tools" / "wan"))
+    import puppet
+    return puppet
+
+
+def _doll(P, size=(1024, 576)):
+    import numpy as np
+    img = np.full((*size, 3), (40, 50, 90), np.float32)
+    head = P.ellipse(size, 213, 443, 100, 96, 0.03)[..., None]
+    img = img * (1 - head) + np.float32([225, 215, 220]) * head
+    blank = img.copy()
+    for n, (x, y, a, b) in P.PARTS.items():
+        c = {"e": (15, 15, 18), "b": (230, 160, 170), "n": (120, 70, 60), "m": (90, 50, 50)}[n[0]]
+        k = P.ellipse(size, x, y, a * 0.55, b * 0.6, 0.3)[..., None] * (0.6 if n[0] == "b" else 1)
+        img = img * (1 - k) + np.float32(c) * k
+    return img, blank
+
+
+def test_puppet_face_is_same_size_relative_to_head(tmp_path):
+    P = _puppet()
+    import numpy as np
+    img, blank = _doll(P)
+    P.save(img, tmp_path / "ref.png")
+    face = P.Face(tmp_path / "ref.png")
+    assert np.abs(P.erase(img, P.PARTS.values()) - blank).mean() < 0.5      # 얼굴이 자국 없이 지워진다
+    for D in (P.REF_D, P.REF_D * 1.4):
+        out = face.draw(np.full((1024, 576, 3), 220, np.float32), 288, 500, D)
+        ys, xs = np.where(out.mean(-1) < 60)
+        eyes = [xs[xs < 288], xs[xs >= 288]]
+        assert abs((eyes[1].mean() - eyes[0].mean()) / D - 59.5 / P.REF_D) < 0.01
+        assert (np.ptp(eyes[0]) + 1) / D < 0.13
+
+
+def test_puppet_restores_still_colours(tmp_path):
+    P = _puppet()
+    import numpy as np
+    img, _ = _doll(P)
+    img[600:680, 150:280] = (200, 150, 40)
+    vivid = 255 * (np.clip((img / 255 - 0.5) * 1.25 + 0.52, 0, 1))
+    clip = np.stack([img] + [vivid] * 9)
+    back = P.restore(clip, img, (213, 380))
+    assert np.abs(vivid - img).mean() > 8
+    assert np.abs(back[-1] - img).mean() < 3
