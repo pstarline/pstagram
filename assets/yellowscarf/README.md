@@ -1,0 +1,6 @@
+# 노란목도리 캐릭터 기준
+
+- `face_ref.png`: 모든 컷의 얼굴 기준(달 컷). `tools/wan/puppet.py` 의 `Face` 에 넣는다. `face_ref_blank.png` 는 얼굴을 지운 같은 컷.
+- `stills/`: 2편에 쓴 정지 컷 (576x1024). 새 컷의 `image`/`guide` 밑그림으로 다시 쓴다.
+- `motion_jobs.json`: 2편에서 실제로 쓴 Wan 움직임 작업. `clip_jobs.json`: 그 결과를 30fps 컷으로 바꾼 설정.
+  경로는 파일 이름만 적었다. 쓸 때 전체 경로로 바꾼다.

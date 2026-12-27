@@ -1,0 +1,92 @@
+[
+ {
+  "id": "c_sit",
+  "w": 576,
+  "h": 1024,
+  "frames": 29,
+  "seed": 21,
+  "steps": [
+   900,
+   757,
+   522
+  ],
+  "image": "stills/sit.png",
+  "guide": "stills/sit.png",
+  "prompt": "Soft cinematic 3D animated film still, gentle muted colors, soft diffused light, matte clay texture. At night in a dark navy bedroom, a small white clay doll character with a perfectly smooth round white ball head like a snowman, two small simple black oval eyes without eyelashes, faint soft pink blush, wearing a chunky knitted mustard yellow scarf, stands on a bed in front of a big soft pillow with a tiny smile. It slowly blinks and gently turns its head toward the smartphone glowing light blue on the wooden nightstand. Static camera, slow gentle movement, calm and quiet."
+ },
+ {
+  "id": "c_moon",
+  "w": 576,
+  "h": 1024,
+  "frames": 49,
+  "seed": 21,
+  "steps": [
+   900,
+   757,
+   522
+  ],
+  "image": "stills/moon.png",
+  "guide": "stills/moon.png",
+  "prompt": "Soft cinematic 3D animated film still, gentle muted colors, soft diffused light, matte clay texture. A small white clay doll character with a perfectly smooth round white ball head like a snowman, two small simple black oval eyes without eyelashes, faint soft pink blush, a tiny smile, wearing a chunky knitted mustard yellow scarf, stands on a windowsill in front of a dark blue night sky with a thin crescent moon. The character slowly blinks and gently tilts its head toward the moon, breathing softly, the scarf sways slightly, stars twinkle. Static camera, slow gentle movement, calm and quiet."
+ },
+ {
+  "id": "c_close",
+  "w": 576,
+  "h": 1024,
+  "frames": 41,
+  "seed": 21,
+  "steps": [
+   900,
+   757,
+   522
+  ],
+  "image": "stills/close.png",
+  "guide": "stills/close.png",
+  "prompt": "Soft cinematic 3D animated film still, gentle muted colors, soft diffused light, matte clay texture. Close-up at night, a small white clay doll character with a perfectly smooth round white ball head like a snowman, two small simple black oval eyes without eyelashes, faint soft pink blush, a gentle tiny smile, wearing a chunky knitted mustard yellow scarf, in front of a dark window with a glowing golden crescent moon. It takes a slow deep breath, slowly closes its eyes, then opens them again, peaceful, the moon glows softly. Static camera, slow gentle movement, calm and quiet."
+ },
+ {
+  "id": "d_lump",
+  "w": 576,
+  "h": 1024,
+  "frames": 33,
+  "seed": 21,
+  "steps": [
+   860,
+   757,
+   522
+  ],
+  "image": "stills/lump.png",
+  "guide": "stills/lump.png",
+  "prompt": "Soft cinematic 3D animated film still, gentle muted colors, dim soft neutral light, low contrast. At night, a small matte white clay doll character with a perfectly smooth round white ball head like a snowman. Its face is minimal and plain: only two small black oval eyes, a tiny nose dot, a tiny thin mouth and faint soft pink blush, nothing above the eyes. It wears a chunky knitted mustard yellow scarf. It stands inside a dark cave made of a thick fluffy blue blanket on a bed. It slowly blinks and gently turns its head to the side, breathing softly. Static camera, very slow gentle movement, calm and quiet."
+ },
+ {
+  "id": "d_off",
+  "w": 576,
+  "h": 1024,
+  "frames": 25,
+  "seed": 21,
+  "steps": [
+   860,
+   757,
+   522
+  ],
+  "image": "stills/off.png",
+  "guide": "stills/off.png",
+  "prompt": "Soft cinematic 3D animated film still, gentle muted colors, dim soft neutral light, low contrast. At night, a black smartphone with a dark turned off screen stands on a wooden nightstand. Behind it on a bed, a small matte white clay doll character with a perfectly smooth round white ball head like a snowman. Its face is minimal and plain: only two small black oval eyes, a tiny nose dot, a tiny thin mouth and faint soft pink blush, nothing above the eyes. It wears a chunky knitted mustard yellow scarf. The character slowly blinks and gently turns its head. The phone screen stays completely dark. Static camera, very slow gentle movement, calm and quiet."
+ },
+ {
+  "id": "e_phone",
+  "w": 576,
+  "h": 1024,
+  "frames": 33,
+  "seed": 21,
+  "steps": [
+   860,
+   757,
+   522
+  ],
+  "image": "stills/phone.png",
+  "guide": "stills/phone.png",
+  "prompt": "Soft cinematic 3D animated film still, gentle muted colors, dim soft neutral light, low contrast, matte clay texture. At night in a dark room, a small matte white clay doll character with a perfectly smooth round white ball head like a snowman. Its face is minimal and plain: only two small black oval eyes, a tiny nose dot, a tiny thin mouth and faint soft pink blush, nothing above the eyes. It wears a chunky knitted mustard yellow scarf and sits holding a small blue smartphone with both round hands. It slowly blinks, slightly lowers its head toward the phone, and breathes softly. Static camera, very slow gentle movement, calm and quiet."
+ }
+]

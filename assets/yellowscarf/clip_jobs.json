@@ -1,0 +1,94 @@
+[
+ {
+  "src": "c_sit.mp4",
+  "still": "stills/sit.png",
+  "head": [
+   186,
+   467,
+   196
+  ],
+  "out": "sit",
+  "seconds": 2.16,
+  "face": "face_ref.png"
+ },
+ {
+  "src": "e_phone.mp4",
+  "still": "stills/phone.png",
+  "head": [
+   207,
+   490,
+   229
+  ],
+  "out": "phone",
+  "seconds": 4.44,
+  "face": "face_ref.png",
+  "mood": "sad",
+  "pingpong": true,
+  "down": 17
+ },
+ {
+  "src": null,
+  "still": "blank_blanket.png",
+  "head": [
+   180,
+   483,
+   158
+  ],
+  "out": "blanket",
+  "seconds": 2.98,
+  "face": "face_ref.png",
+  "mood": "sad"
+ },
+ {
+  "src": "d_lump.mp4",
+  "still": "stills/lump.png",
+  "head": [
+   327,
+   580,
+   173
+  ],
+  "out": "lump",
+  "seconds": 5.91,
+  "face": "face_ref.png",
+  "mood": "sad",
+  "pingpong": true
+ },
+ {
+  "src": "d_off.mp4",
+  "still": "stills/off.png",
+  "head": [
+   82,
+   447,
+   137
+  ],
+  "out": "off",
+  "seconds": 2.46,
+  "face": "face_ref.png",
+  "pingpong": true
+ },
+ {
+  "src": "c_moon.mp4",
+  "still": "stills/moon.png",
+  "head": [
+   213,
+   443,
+   201
+  ],
+  "out": "moon",
+  "seconds": 4.99,
+  "face": "face_ref.png",
+  "until": 43
+ },
+ {
+  "src": "c_close.mp4",
+  "still": "stills/close.png",
+  "head": [
+   246,
+   549,
+   274
+  ],
+  "out": "close",
+  "seconds": 5.0,
+  "face": "face_ref.png"
+ }
+]
