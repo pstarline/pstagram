@@ -441,9 +441,11 @@ def unify(img, heads, face, blush=0.75, scarf=True):
     return blank, out, fitted
 
 
-def clip(src, still, head, out, seconds, face, mood="smile", blush=0.7, skip=3, until=None, pingpong=False, down=0):
+def clip(src, still, head, out, seconds, face, mood="smile", blush=0.7, skip=3, until=None, pingpong=False, down=0,
+         blinks=(), cover=()):
     """Wan mp4 → 스틸 색으로 → 얼굴을 지우고 필요한 길이의 30fps 로 → 매 장 기준 얼굴을 그려 jpg 로 저장 (reels/film.py 가 읽는다).
-    head = 스틸에서 머리의 (가운데 x, y, 지름). skip/until 은 버릴 앞 장 수와 쓸 마지막 장."""
+    head = 스틸에서 머리의 (가운데 x, y, 지름). skip/until 은 버릴 앞 장 수와 쓸 마지막 장.
+    blinks = 눈을 깜빡일 시각(초), cover = 메울 자리 [(x, y, 반너비, 반높이)]: Wan 이 멋대로 그린 상표 같은 것."""
     import subprocess
     import tempfile
     from pathlib import Path
@@ -455,10 +457,15 @@ def clip(src, still, head, out, seconds, face, mood="smile", blush=0.7, skip=3, 
         v, t, shut = wipe(v, head, face, ref)
     else:                                                                   # Wan 움직임 없이: still 은 얼굴을 지운 스틸, head 는 (두 눈 가운데, 지름)
         v, t, shut = nestle(ref, head[:2], D, seconds)
+    if cover:
+        v = np.stack([erase(f, cover) for f in v])
     if pingpong:                                                            # 앞으로 갔다가 되돌아오면 같은 컷으로 두 배를 쓴다
         v, t, shut = (np.concatenate([a, a[-2:0:-1]]) for a in (v, t, shut))
     if down:                                                                # 말풍선 자리를 위해 화면을 조금 내린다
-        v, t = np.concatenate([np.repeat(v[:, :1], down, 1), v[:, :-down]], 1), t + [0, down, 0, 0]
+        top = nd.gaussian_filter1d(v[:, :6].mean(1, keepdims=True), 25, axis=2, mode="nearest")   # 세로줄이 생기지 않게 번진 색으로
+        fade = np.linspace(1, 0, 24)[None, :, None, None]
+        v = np.concatenate([np.repeat(top, down, 1), top * fade + v[:, :24] * (1 - fade), v[:, 24:-down]], 1)
+        t = t + [0, down, 0, 0]
     out, need, rate, z = Path(out), int(float(seconds) * 30) + 1, (len(v) - 1) / float(seconds), 1080 / w
     out.mkdir(parents=True, exist_ok=True)
     for f in out.glob("*.jpg"):
@@ -473,7 +480,8 @@ def clip(src, still, head, out, seconds, face, mood="smile", blush=0.7, skip=3, 
             img = np.frombuffer(p.stdout.read(1080 * 1920 * 3), np.uint8).reshape(1920, 1080, 3).astype(np.float32)
             k = min(i / 30 * rate, len(t) - 1)
             x, y, deg, gap = (np.interp(k, np.arange(len(t)), t[:, c]) for c in range(4))
-            face.draw(img, x * z, y * z, D * z, mood, blush, _squeeze(x - head[0], gap), np.interp(k, np.arange(len(t)), shut), deg)
+            eye = max([np.interp(k, np.arange(len(t)), shut)] + [max(0.0, 1 - abs(i / 30 - q) / 0.1) for q in blinks])
+            face.draw(img, x * z, y * z, D * z, mood, blush, _squeeze(x - head[0], gap), eye, deg)
             Image.fromarray(img.clip(0, 255).astype(np.uint8)).save(out / f"{i + 1:04d}.jpg", quality=95)
         p.stdout.close()
         p.wait()

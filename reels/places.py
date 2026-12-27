@@ -128,6 +128,11 @@ class Scene(carry.Scene):
                 c.fill()
 
     # ── 상태 ─────────────────────────────────────
+    def dark(self, t):
+        """컷이 바뀌는 순간 1, 그 앞뒤로 짧게 0 까지."""
+        return max([ramp(t, b - 0.4 * FADE, b) if t < b else 1 - ramp(t, b, b + 0.6 * FADE)
+                    for _, b, _ in self.shots[1:] if b - FADE < t < b + FADE], default=0.0)
+
     def quiet(self, t):
         return ramp(t, self.turn - 0.1, self.turn + 0.35)
 
@@ -188,11 +193,9 @@ class Scene(carry.Scene):
     # ── 그리기 ────────────────────────────────────
     def draw(self, c, t):
         cur = self.shot(t)
-        i = self.shots.index(cur)
-        k = ramp(t, cur[1], cur[1] + FADE) if i else 1.0
-        self.paint(c, self.shots[i - 1] if k < 0.4 else cur, t)
-        if k < 1:                                                          # 겹치지 않게 잠깐 어두워졌다 밝아진다
-            c.set_source_rgba(*NIGHT, 0.92 * (k / 0.4 if k < 0.4 else (1 - k) / 0.6))
+        self.paint(c, cur, t)
+        if (k := self.dark(t)) > 0:                                        # 가장 어두운 순간에 그림과 글자가 함께 바뀐다
+            c.set_source_rgba(*NIGHT, 0.94 * k)
             c.paint()
         sid = cur[0]
         for s, box, tip, sc, col, size in self.talk(t):

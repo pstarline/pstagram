@@ -410,6 +410,14 @@ def test_places_first_frame_has_title_contrast_and_subtitle(tmp_path):
         carry.frame(sc, t)
 
 
+def test_places_switches_picture_and_labels_in_the_dark(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _places_scene(tmp_path)
+    for _, b, _ in sc.shots[1:]:
+        assert sc.dark(b) == 1 and sc.dark(b - 0.2) == 0 and sc.dark(b + 0.2) == 0
+        assert sc.dark(b - 1 / 60) > 0.7                                    # 바뀌기 직전에 이미 어둡다
+
+
 # ── puppet: 기준 얼굴 옮기기, 색 되돌리기 ──────────────
 def _puppet():
     pytest.importorskip("scipy")
