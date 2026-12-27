@@ -119,6 +119,17 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - 새 주제는 같은 부품(Walk, skeleton, draw_body, bubble, text)으로 새 장면을 만들고 `audit` 를 통과시킨다.
 - 글꼴: `apt-get install -y fonts-nanum` (없으면 Noto Sans CJK 로 대체).
 
+## 화면: Wan2.2 영상 위에 글자 얹기 (`film`)
+오픈소스 영상 모델 Wan2.2(TI2V-5B, 3단계 증류판)를 이 컴퓨터의 CPU 로 돌린다. 유료 API 없음.
+처음 한 번 `tools/wan/setup.sh` (모델 23GB). 이야기·타이밍은 `vanish` 와 같고 방과 캐릭터만 Wan 컷이다.
+1. `tools/wan/guide.py` 로 구도 밑그림을 그린다. 제목(y<430)·자막(y 1330~1420)·알림 자리(오른쪽 위)를 비운다.
+2. `prompts.json` 의 문장으로 **정지 컷(frames 1)** 을 먼저 뽑는다. 한 장 40초쯤. 시드를 바꿔 고른다.
+3. 고른 컷을 `film.dir/<id>.png` 에 두고 `heads`(머리 위치 [x, y, 반지름])를 적은 뒤 `python -m reels preview`. **승인받는다.**
+4. 승인된 정지 컷을 `guide` 로 넣어 영상을 만들고 `wan.py cut` 으로 필요한 길이에 맞춘다. 576x1024 기준 2초에 15분쯤.
+- 글자는 Wan 에 맡기지 않는다(깨진다). 제목·알림·달력·자막은 전부 `reels/film.py` 가 얹는다.
+- 평면 그림을 첫 장면으로 넣는 방식은 색이 튀고 팔이 변해서 쓰지 않는다. 밑그림(`guide`) 방식만 쓴다.
+- 캐릭터 문구 "smooth white ball like a snowman" 을 유지한다. "bald", "humanoid" 를 쓰면 귀가 생긴다.
+
 ## 화면: Blender 3D 장면 (예전)
 plan.json 에 `scene3d` 를 넣으면 `reels/scene3d.py`(Blender, Cycles CPU, 로컬)가 장면을 렌더하고
 `reels/motion3d.py` 가 고정 제목·물건/유령 라벨·자막을 얹는다. 고정 카메라, 어두운 타일 벽, 반사 바닥,

@@ -30,9 +30,9 @@ AI_NOTE = "🔊 AI 음성으로 제작한 영상입니다."
 
 
 def scene_class(plan: dict):
-    """plan 에 들어 있는 2D 플랫 장면 (carry | vanish)."""
-    from . import carry, vanish
-    return next((cls for cls in (carry.Scene, vanish.Scene) if plan.get(cls.KEY)), None)
+    """plan 에 들어 있는 2D 플랫 장면 (carry | vanish) 또는 Wan 컷 장면 (film)."""
+    from . import carry, film, vanish
+    return next((cls for cls in (carry.Scene, vanish.Scene, film.Scene) if plan.get(cls.KEY)), None)
 
 
 def load_plan(work: Path) -> dict:

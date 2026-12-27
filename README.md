@@ -45,7 +45,7 @@ python -m reels check
 ```bash
 python -m reels research          # /ig-viral → instagram/swipe.md (config/accounts.json 의 계정들)
 python -m reels next              # 오늘의 참조 + 작업 폴더
-python -m reels preview output/<폴더> # 전체 렌더 전 승인용 핵심 프레임 + 겹침 검사 (carry, vanish 장면)
+python -m reels preview output/<폴더> # 전체 렌더 전 승인용 핵심 프레임 + 겹침 검사 (carry, vanish, film 장면)
 python -m reels build output/<폴더> # plan.json (Claude 작성) → 채점 → 음성 → 렌더 → 리포트
 python -m reels publish output/<폴더>
 ```

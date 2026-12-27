@@ -275,3 +275,44 @@ def test_tighten_shortens_silence_only(tmp_path):
         f.writeframes(x.tobytes())
     tts.tighten(p, max_gap=0.2)
     assert 2.15 <= duration(p) <= 2.4
+
+
+# ── film: Wan 컷 위에 글자 얹기 ─────────────────────
+def _film_scene(tmp_path, scale=1.0, skip=(), **cfg):
+    from PIL import Image
+    from reels import film
+    base = _vanish_scene(scale)
+    for i, (sid, _) in enumerate(film.SHOTS):
+        if sid not in skip:
+            Image.new("RGB", (54, 96), (20 + 20 * i, 30, 60)).save(tmp_path / f"{sid}.png")
+    heads = {"sit": [330, 870, 170], "empty": [330, 870, 170], "phone": [390, 945, 218], "blanket": [370, 925, 155],
+             "lump": [400, 1000, 180], "off": [152, 827, 125], "moon": [405, 820, 188], "close": [461, 1031, 262]}
+    plan = {"film": VANISH | {"dir": str(tmp_path), "heads": heads, "phone_off": [593, 1000]} | cfg,
+            "beats": [{"act": a} for a in film.Scene.ACTS]}
+    beats = [base.beats[a] for a in film.Scene.ACTS]
+    return film.Scene(plan, beats, [w for b in beats for w in b.words], base.total)
+
+
+@pytest.mark.parametrize("scale", [0.9, 1.0, 1.15])
+def test_film_overlays_do_not_collide(tmp_path, scale):
+    pytest.importorskip("cairo")
+    assert _film_scene(tmp_path, scale).audit(fps=30) == []
+
+
+def test_film_reports_missing_and_short_shots(tmp_path):
+    pytest.importorskip("cairo")
+    from PIL import Image
+    (tmp_path / "moon").mkdir()
+    Image.new("RGB", (54, 96)).save(tmp_path / "moon" / "0001.jpg")
+    bad = " ".join(_film_scene(tmp_path, skip=("phone",)).audit(fps=10))
+    assert "컷 없음: phone" in bad and "컷이 짧음: moon" in bad
+
+
+def test_film_shows_each_shot_in_its_act(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry, film
+    sc = _film_scene(tmp_path)
+    assert [sc.shot((a + b) / 2)[0] for _, a, b in sc.shots] == [s for s, _ in film.SHOTS]
+    assert sc.shot(0.0)[0] == "sit" and sc.shot(sc.total)[0] == "close"
+    mid = [bytes(carry.frame(sc, (a + b) / 2).get_data())[960 * 1080 * 4 + 1000 * 4 + 2] for _, a, b in sc.shots]
+    assert mid == sorted(mid) and len(set(mid)) == len(mid)                 # 컷마다 정한 배경색(빨강 값)이 순서대로 보인다

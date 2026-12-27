@@ -30,6 +30,7 @@ MARKS = [(0, 3), (1, 1), (1, 4), (2, 2), (3, 0)]     # 달력에서 약속이 �
 class Scene(carry.Scene):
     ACTS = ["hook", "late", "notmean", "delay", "weary", "quiet", "notcold", "rest", "charge"]
     KEY = "vanish"
+    CARD_FADE = (576, 50)              # 위로 밀린 알림이 투명해지는 높이와 구간
 
     def setup(self):
         T = self.T
@@ -112,7 +113,7 @@ class Scene(carry.Scene):
                 continue
             up = sum(ramp(t, tb, tb + 0.16) for tb in self.arrive[i + 1:i + 8])
             y = 1000 - CARD_H - up * CARD_GAP
-            a = clamp((y - 576) / 50)
+            a = clamp((y - self.CARD_FADE[0]) / self.CARD_FADE[1])
             if a > 0:
                 out.append((i, y, off * 420, pop(t, ta + 0.12, 0.2, 0.9) if ta >= 0 else 1.0, a * (1 - off)))
         return out
@@ -173,16 +174,26 @@ class Scene(carry.Scene):
     # ── 검사 ─────────────────────────────────────
     def layout(self, t):
         """화면 요소의 사각형 (서로 겹치면 안 되는 것들)."""
+        r = self.overlay_rects(t)
+        p = self.hero(t)
+        rad = HEAD_R + 24 * clamp((p["cocoon"] - 0.55) / 0.2)
+        if self.solid(t) > 0.05:
+            r["머리"] = (p["head"][0] - rad, p["head"][1] - rad, p["head"][0] + rad, p["head"][1] + rad)
+        r["휴대폰"] = (668, 1018, 732, 1130)
+        return r
+
+    def points(self, t):
+        """순간이동을 검사할 점들."""
+        p = self.hero(t)
+        return {"머리": p["head"], "손": p["near"][2], "무릎": p["leg_near"][1]}
+
+    def overlay_rects(self, t):
         T, r = self.T, {"제목": (96, 240, 828, 404)}
         if T["late"] <= t < T["charge"]:
             r["숫자"] = (70, 446, 156, 566)
         if t >= T["late"]:
             x, y, k = self.gauge(t)
             r["배터리"] = (x, y, x + 106 * k, y + 48 * k)
-        p = self.hero(t)
-        rad = HEAD_R + 24 * clamp((p["cocoon"] - 0.55) / 0.2)
-        if self.solid(t) > 0.05:
-            r["머리"] = (p["head"][0] - rad, p["head"][1] - rad, p["head"][0] + rad, p["head"][1] + rad)
         sp = self.speech_box(t)
         if sp and sp[2] > 0.9:
             r["말풍선"] = sp[1]
@@ -194,7 +205,6 @@ class Scene(carry.Scene):
             r["달력"] = (PANEL[0], PANEL[1] + cal[0], PANEL[2], PANEL[3] + cal[0])
         if t >= self.cta:
             r["댓글"] = self.cta_box()
-        r["휴대폰"] = (668, 1018, 732, 1130)
         return r
 
     def audit(self, fps=60):
@@ -214,8 +224,7 @@ class Scene(carry.Scene):
             for n in ("말풍선", "댓글", "제목"):
                 if n in r and r[n][2] > SAFE_R:
                     bad.append(f"{t:.2f}s {n} 오른쪽 안전 영역 벗어남 {r[n][2] - SAFE_R:.0f}px")
-            p = self.hero(t)
-            now = {"머리": p["head"], "손": p["near"][2], "무릎": p["leg_near"][1]}
+            now = self.points(t)
             now |= {f"알림{i}": (x, y) for i, y, x, s, a in self.cards(t)}
             for n, q in now.items():
                 if n in prev and (step := math.dist(q, prev[n]) * fps / 30) > 60:
@@ -240,7 +249,10 @@ class Scene(carry.Scene):
         return 56, 578, 56 + w, 578 + 136
 
     def draw(self, c, t):
-        T, cfg = self.T, self.cfg
+        self.draw_room(c, t)
+        self.draw_overlay(c, t)
+
+    def draw_room(self, c, t):
         p, q = self.hero(t), self.night(t)
         c.set_source_surface(room(), 0, 0)
         c.paint()
@@ -274,6 +286,11 @@ class Scene(carry.Scene):
         if k >= 0.02:
             draw_blanket(c, p, k)
 
+    def draw_overlay(self, c, t):
+        """그림 위에 얹는 것: 알림, 달력, 숫자, 배터리, 말풍선, 제목, 자막."""
+        T, cfg = self.T, self.cfg
+        p = self.hero(t)
+        k = p["cocoon"]
         self.draw_cards(c, t)
         self.draw_calendar(c, t)
 
@@ -326,6 +343,9 @@ class Scene(carry.Scene):
         for line, y, size in zip(cfg["title"], (-34, 60), (62, 80)):
             rich(c, line, 0, y, size)
         c.restore()
+        self.draw_subtitle(c, t)
+
+    def draw_subtitle(self, c, t):
         draw_sub(c, self, t)
 
     def draw_poof(self, c, p, t):
