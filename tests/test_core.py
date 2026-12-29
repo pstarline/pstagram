@@ -255,6 +255,21 @@ def test_bgm_level_does_not_duck_under_voice(tmp_path):
     assert r["credit"] is None and r["peak"] <= 0.89
 
 
+def test_one_loud_moment_does_not_lower_the_whole_mix(tmp_path):
+    """목소리와 BGM 의 꼭대기가 겹쳐도 BGM 은 정해진 크기 그대로다."""
+    import numpy as np
+    from reels import sound
+    n, t = 6 * sound.SR, np.arange(6 * sound.SR) / sound.SR
+    voice = (0.2 * np.sin(2 * np.pi * 317 * t) * (t < 5))
+    voice[3 * sound.SR:3 * sound.SR + 400] *= 4
+    music = 0.2 * np.sin(2 * np.pi * 110 * t)
+    music[3 * sound.SR:3 * sound.SR + 400] *= 3
+    r = sound.mixdown(tmp_path, sound._save(tmp_path / "v.wav", voice[:, None].repeat(2, 1)), sound._save(tmp_path / "m.wav", music[:, None].repeat(2, 1)), 6.0)
+    mix, bgm = sound._load(r["path"]), sound._load(tmp_path / "m.wav")
+    x, y = bgm[int(5.1 * sound.SR):int(5.4 * sound.SR), 0], mix[int(5.1 * sound.SR):int(5.4 * sound.SR), 0]
+    assert float(x @ y / (x @ x)) == pytest.approx(r["bgm_gain"], rel=0.01) and r["peak"] <= 0.89
+
+
 def test_night_bgm_is_repeatable_and_clean():
     import numpy as np
     from reels import sound

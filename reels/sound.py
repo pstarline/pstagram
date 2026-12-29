@@ -115,11 +115,12 @@ def _save(path: Path, x: np.ndarray) -> Path:
     return path
 
 
-def _limit(x: np.ndarray, ceiling: float) -> np.ndarray:
-    """목소리에만 쓰는 피크 리미터 (BGM 크기에는 영향 없음)."""
+def _limit(x: np.ndarray, ceiling) -> np.ndarray:
+    """목소리에만 쓰는 피크 리미터 (BGM 크기에는 영향 없음). ceiling 은 숫자 하나 또는 샘플마다의 상한."""
+    ceiling = np.broadcast_to(np.asarray(ceiling, float), len(x))
     need = np.minimum(1, ceiling / np.maximum(np.max(np.abs(x), axis=1), 1e-9))
     g = gaussian_filter1d(minimum_filter1d(need, int(0.012 * SR)), 0.003 * SR)
-    return np.clip(x * g[:, None], -ceiling, ceiling)
+    return np.clip(x * g[:, None], -ceiling[:, None], ceiling[:, None])
 
 
 def mixdown(work: Path, voice: Path, music: Path | None, total: float, under: float = BGM_UNDER) -> dict:
@@ -129,10 +130,11 @@ def mixdown(work: Path, voice: Path, music: Path | None, total: float, under: fl
     v, m = _load(voice), _load(bgm_path)
     v = np.pad(v, ((0, max(0, n - len(v))), (0, 0)))[:n]
     m = np.tile(m, (int(np.ceil(n / len(m))), 1))[:n]
-    v = _limit(v * 10 ** ((VOICE_LUFS - lufs(voice)) / 20), 0.70)
     gain = 10 ** ((VOICE_LUFS - under - lufs(bgm_path)) / 20)
     fade = np.clip((n - np.arange(n)) / (0.5 * SR), 0, 1)[:, None]
-    out = v + m * gain * fade
+    m = m * gain * fade
+    room = np.clip(0.89 - np.max(np.abs(m), axis=1), 0.2, 0.70)       # BGM 과 겹쳐 넘칠 순간에는 목소리 끝만 다듬는다 (전체가 작아지지 않게)
+    out = _limit(v * 10 ** ((VOICE_LUFS - lufs(voice)) / 20), room) + m
     peak = float(np.max(np.abs(out)))
     if peak > 0.89:                                                   # 전체를 같은 비율로만 낮춘다
         out *= 0.89 / peak
