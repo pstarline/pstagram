@@ -418,6 +418,51 @@ def test_places_switches_picture_and_labels_in_the_dark(tmp_path):
         assert sc.dark(b - 1 / 60) > 0.7                                    # 바뀌기 직전에 이미 어둡다
 
 
+# ── family: 여러 명 컷의 머리 자리까지 검사 ────────────────
+def _family_scene(tmp_path, tail=4.3, **cfg):
+    import json
+
+    from PIL import Image
+
+    from reels import family
+    says = ["맏딸은 집에서 제일 어른이에요.", "동생이 울면 달래고,", "부모님이 힘들어하면 먼저 알아채요.", '그런데 정작 본인이 힘들 땐, "괜찮아" 한마디로 끝내요.',
+            "어릴 때부터 철들었다는 말이 칭찬인 줄 알았거든요.", "사실은, 기댈 차례를 계속 미뤄온 거예요.", "오늘은 맏딸도 그냥 딸이어도 돼요."]
+    beats, t = [], 0.0
+    for i, s in enumerate(says):
+        d = 0.33 * len(s.split()) + 0.4
+        ws = tts.align_words(s, [], d)
+        beats.append(tts.Beat(i, s, t, t + d, [W(w.text, w.start + t, w.end + t) for w in ws], s, 1.0))
+        t += d + 0.5
+    for sid, _ in family.SHOTS:
+        Image.new("RGB", (108, 192), (40, 40, 90)).save(tmp_path / f"{sid}.png")
+    for k in range(200):                                                    # 달래기 컷만 머리 자리가 적힌 여러 장으로
+        (tmp_path / "soothe").mkdir(exist_ok=True)
+        Image.new("RGB", (108, 192), (40, 60, 90)).save(tmp_path / "soothe" / f"{k + 1:04d}.jpg")
+    (tmp_path / "soothe" / "heads-0.json").write_text(json.dumps({k + 1: {"주인공": [360, 770, 165], "동생": [440 + 4 * k, 1010, 96]} for k in range(200)}))
+    fam = dict(title="*맏딸*의 역설", dir=str(tmp_path), final=["오늘은 맏딸도", "그냥 *딸이어도* 돼요"], cta="맏딸이면 🌙 하나만 남겨요",
+               heads={s: [470, 900, 150] for s, _ in family.SHOTS},
+               say=[["soothe", "주인공", "뚝, 내가 있잖아", "soothe", None, 0.2, None, 440, 478, 46], ["alone", "주인공", "괜찮아", "fine", '"괜찮아', 0, None, 420, 580, 56]]) | cfg
+    return family.Scene({"family": fam, "beats": [{"act": a} for a in family.Scene.ACTS]}, beats, [w for b in beats for w in b.words], beats[-1].end + tail)
+
+
+def test_family_has_no_overlap_and_asks_for_three_seconds(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry
+    sc = _family_scene(tmp_path)
+    assert sc.audit(fps=30) == []
+    assert {"제목", "자막"} <= set(sc.layout(0.0))                           # 첫 프레임부터 제목과 자막
+    for _, t in sc.key_times():
+        carry.frame(sc, t)
+    assert "댓글 질문이 3초보다" in " ".join(_family_scene(tmp_path, tail=2.0).audit(fps=5))
+
+
+def test_family_audit_follows_the_moving_head(tmp_path):
+    pytest.importorskip("cairo")
+    say = [["soothe", "동생", "으앙…", "soothe", None, 0.0, None, 900, 960, 46]]
+    bad = [b for b in _family_scene(tmp_path, say=say).audit(fps=30) if "동생 겹침" in b]
+    assert bad and float(bad[0].split("s")[0]) > 2.6                        # 머리가 다가온 뒤에만 걸린다
+
+
 # ── puppet: 기준 얼굴 옮기기, 색 되돌리기 ──────────────
 def _puppet():
     pytest.importorskip("scipy")
@@ -520,3 +565,21 @@ def test_puppet_unify_replaces_a_crooked_face(tmp_path):
     assert abs(heads[0][2] - 200) < 8
     ys, xs = np.where(out.mean(-1)[380:500, 120:300] < 60)
     assert np.ptp(xs) / 200 < 0.45 and len(xs) > 50
+
+
+def test_cast_stands_on_its_feet_and_never_slides(tmp_path):
+    P = _puppet()
+    import numpy as np
+    from PIL import Image
+    assert P
+    import cast
+    c, bg = cast.Cast(), np.full((1920, 1080, 3), 60, np.float32)
+    a, b = bg.copy(), bg.copy()
+    ha = c.put(a, "blue", 500, 1300, 0.6)
+    hb = c.put(b, "blue", 500, 1300, 0.6, bend=40)
+    assert hb[0] - ha[0] > 20 and abs(hb[1] - ha[1]) < 2                    # 머리는 기울고
+    assert np.abs(a - b)[1292:1300].mean() < 0.6                            # 발은 그대로
+    out = bg.copy()
+    c.put(out, "blue", -90, 1300, 0.6)                                      # 화면 밖으로 나가도 멈추지 않는다
+    c.put(out, "hero", 1500, 1300, 0.6)
+    assert Image.fromarray(out.clip(0, 255).astype(np.uint8)).size == (1080, 1920)

@@ -145,6 +145,15 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - 여러 명이 나오는 컷은 Wan 에게 움직임을 맡기지 말고 `tools/wan/troupe.py` 로 정지 컷을 층으로 나눠 움직인다 (발 고정).
 - 새 정지 컷은 `puppet.unify` 로 얼굴부터 기준 얼굴로 바꾼 뒤 움직임을 만든다. 입은 `mood`: smile / flat(담담).
 
+## 화면: 여러 명이 나오는 이야기 (`family`)
+기대는 가족(훅) → 1 달래기·먼저 알아채기 → 2 "괜찮아" → 3 철들었네 → 모두 물러남 → 큰 문장 + 댓글 질문.
+비트의 `act`: hook → soothe → parents → fine → kid → turn → daughter. 컷 id: hook, soothe, parents, alone, kid, moon, tie.
+- 여러 명 컷은 `tools/wan/family_shots.py` 가 `cast.py` 로 그린다. 빈 방은 Wan 정지 컷, 사람은 기준 그림에서 오린 몸(hero, blue, pink, sage, plum, sand).
+- 순서: `reels preview` 로 비트 시각을 만들고 → `family_shots.py <plan.json> <그림 폴더> <shots 폴더> [컷] [조각/전체]` → 다시 `reels preview` 로 겹침 검사.
+  음성이나 `gap` 을 바꾸면 컷을 다시 그린다. 몇 장만 볼 때는 맨 뒤에 `0.5,1.7` 처럼 초를 준다.
+- 말풍선은 `family.say`: [컷, 말하는 사람, 글, act, 기준 단어, 늦출 초, 떠 있는 초, 가운데 x, 윗변 y, 크기].
+- 새 이야기에서 여러 명이 필요하면 Wan 에 맡기지 말고 `cast.Cast.put` 으로 장면을 짠다. 옮겨 갈 때는 `hops` (떠서 이동, 미끄러짐 없음).
+
 ## Muse 지시서로 만드는 날 (예약 실행)
 `episodes/<slug>/script.md` 의 대본을 그대로 읽히고, 맨 아래 수정안을 우선한다. 승인 대신 키프레임을 직접 보고 고친다.
 끝나면 `episodes/<slug>/` 에 output.mp4, cover.jpg, plan.json 을 넣고 status.json 을 `video_ready`, owner `muse` 로 바꾼다. 게시는 Muse 가 한다.

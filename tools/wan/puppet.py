@@ -107,6 +107,8 @@ class Face:
             q = nd.gaussian_filter(q, (min(0.35 / sy, 0.9), 0.35 / sx, 0))
         h, w = img.shape[:2]
         a, b, c, d = max(y0, 0), min(y0 + 2 * r + 1, h), max(x0, 0), min(x0 + 2 * r + 1, w)
+        if b <= a or d <= c:                                                # 화면 밖
+            return
         img[a:b, c:d] *= q[a - y0:b - y0, c - x0:d - x0] ** power
 
     def draw(self, img, x, y, D, mood="smile", blush=1.0, squeeze=(1.0, 1.0), blink=0.0, deg=0.0):

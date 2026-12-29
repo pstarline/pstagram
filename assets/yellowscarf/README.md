@@ -5,3 +5,4 @@
 - `motion_jobs.json`: 2편에서 실제로 쓴 Wan 움직임 작업. `clip_jobs.json`: 그 결과를 30fps 컷으로 바꾼 설정.
   경로는 파일 이름만 적었다. 쓸 때 전체 경로로 바꾼다.
 - 3편: `stills/friends_blank.png`(얼굴 지운 친구들, `tools/wan/troupe.py` 입력), `stills/ch_desk.png`, `ch_home.png`, `ch_end.png`.
+- 맏딸 편: 빈 방 `stills/od_fam.png`, `od_kid.png`, 얼굴 지운 `od_moon_blank.png`(`family_shots.py` 에 줄 때는 fam.png, kid.png, moon_blank.png 로), 움직임 원본 `od_alone.png`, `od_tie.png`.

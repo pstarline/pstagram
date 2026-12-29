@@ -1,0 +1,319 @@
+{
+  "source": {
+    "url": "https://www.instagram.com/reel/DhYNWK_IBqL/",
+    "account": "little.souls.world",
+    "formula": "Identity Paradox",
+    "note": "주제·대본·CTA 는 Muse 지시서 episodes/oldest-daughter (2026-12-29)"
+  },
+  "hooks": [
+    {
+      "formula_id": 22,
+      "formula": "Contrarian Flip",
+      "spoken": "맏딸은 집에서 제일 어른이에요.",
+      "onscreen": "맏딸의 역설",
+      "gloss_en": "The oldest daughter is the most grown-up person in the house.",
+      "score": 28.6,
+      "verdict": "WEAK",
+      "weakest": "SPECIFICITY",
+      "flags": []
+    },
+    {
+      "formula_id": 3,
+      "formula": "Nobody Tells You",
+      "spoken": "맏딸이 힘들다는 건, 아무도 안 물어봐요.",
+      "onscreen": "맏딸의 역설",
+      "gloss_en": "Nobody asks the oldest daughter if she is tired.",
+      "score": 44.4,
+      "verdict": "WEAK",
+      "weakest": "SPECIFICITY",
+      "flags": []
+    },
+    {
+      "formula_id": 2,
+      "formula": "Negative Command",
+      "spoken": "맏딸한테 철들었다고 하지 마세요.",
+      "onscreen": "맏딸의 역설",
+      "gloss_en": "Stop telling the oldest daughter she is so mature.",
+      "score": 51.0,
+      "verdict": "OK",
+      "weakest": "SPECIFICITY",
+      "flags": []
+    }
+  ],
+  "beats": [
+    {
+      "role": "HOOK",
+      "act": "hook",
+      "text": "맏딸은 집에서 제일 어른이에요.",
+      "onscreen": "맏딸의 역설",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "soothe",
+      "text": "동생이 울면 달래고,",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "parents",
+      "text": "부모님이 힘들어하면 먼저 알아채요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "fine",
+      "text": "그런데 정작 본인이 힘들 땐, \"괜찮아\" 한마디로 끝내요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "kid",
+      "text": "어릴 때부터 철들었다는 말이 칭찬인 줄 알았거든요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "PAYOFF",
+      "act": "turn",
+      "text": "사실은, 기댈 차례를 계속 미뤄온 거예요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "LOOP",
+      "act": "daughter",
+      "text": "오늘은 맏딸도 그냥 딸이어도 돼요.",
+      "onscreen": "",
+      "visual": ""
+    }
+  ],
+  "caption": "집에서는 제일 어른인데, 위로받을 곳은 없는 맏딸 🌙\n\n동생이 울면 달래고,\n부모님이 힘들어하면 먼저 알아채요.\n\n그런데 정작 본인이 힘들 땐\n\"괜찮아\" 한마디로 끝내요.\n\n철들었다는 말이 칭찬인 줄 알았는데,\n사실은 기댈 차례를 계속 미뤄온 거예요.\n\n오늘은 맏딸도 그냥 딸이어도 돼요.\n\n집 맏딸 떠오르면, 말 대신 조용히 보내줘도 돼요.",
+  "hashtags": [
+    "맏딸",
+    "장녀",
+    "가족",
+    "공감",
+    "노란목도리상담소"
+  ],
+  "voice": "F1",
+  "speed": 0.95,
+  "tight": true,
+  "gap": 0.5,
+  "tail": 4.3,
+  "bgm": "night",
+  "build": {
+    "duration": 25.63,
+    "beats": [
+      {
+        "i": 0,
+        "start": 0.0,
+        "end": 1.91,
+        "match": 0.769,
+        "heard": "맞다른 집에서 제일 어른이에요."
+      },
+      {
+        "i": 1,
+        "start": 2.41,
+        "end": 3.92,
+        "match": 1.0,
+        "heard": "동생이 울면 달래고"
+      },
+      {
+        "i": 2,
+        "start": 4.42,
+        "end": 6.68,
+        "match": 1.0,
+        "heard": "부모님이 힘들어하면 먼저 알아채요."
+      },
+      {
+        "i": 3,
+        "start": 7.18,
+        "end": 11.31,
+        "match": 1.0,
+        "heard": "그런데 정작 본인이 힘들땐 괜찮아 한마디로 끝내요"
+      },
+      {
+        "i": 4,
+        "start": 11.81,
+        "end": 15.46,
+        "match": 1.0,
+        "heard": "어릴때부터 철들었다는 말이 칭찬인 줄 알았거든요"
+      },
+      {
+        "i": 5,
+        "start": 15.96,
+        "end": 18.77,
+        "match": 1.0,
+        "heard": "사실은 기댈 차례를 계속 미뤄온 거예요."
+      },
+      {
+        "i": 6,
+        "start": 19.27,
+        "end": 21.33,
+        "match": 0.857,
+        "heard": "오늘은 맛달도 그냥 딸이어도 돼요"
+      }
+    ],
+    "checks": [
+      "WARN beat 0 발음 의심 0.77: '맏딸은 집에서 제일 어른이에요.' → '맞다른 집에서 제일 어른이에요.'",
+      "INFO beat 3 4.1s: 화면을 중간에 한 번 더 바꿈"
+    ],
+    "caption_lint": [
+      [
+        "PASS",
+        "LENGTH",
+        "215 / 2200자"
+      ],
+      [
+        "PASS",
+        "FIRST LINE",
+        "첫 줄 29자"
+      ],
+      [
+        "WARN",
+        "HOOK IS CONCRETE",
+        "더보기 전 구간에 숫자·구체 표현이 없음"
+      ],
+      [
+        "PASS",
+        "HASHTAGS",
+        "5개 (상한 5)"
+      ],
+      [
+        "WARN",
+        "ONE ASK",
+        "요청 0개 (1개 권장)"
+      ]
+    ],
+    "humanizer": {
+      "invisible": [],
+      "typographic": [],
+      "lexical": [],
+      "structures": [
+        {
+          "name": "Uniform sentence length (variation 0.34)",
+          "count": 9,
+          "fix": "Break one sentence in half. Let another run long. Machines write even."
+        }
+      ]
+    },
+    "music": "자체 제작 음원 (노란목도리)"
+  },
+  "family": {
+    "title": "*맏딸*의 역설",
+    "dir": "output/20261229-oldest-daughter/shots",
+    "moon_head": [
+      536.3,
+      1009.9,
+      296.4
+    ],
+    "heads": {
+      "alone": [
+        364,
+        850.5,
+        164
+      ],
+      "tie": [
+        431,
+        910,
+        172
+      ],
+      "moon": [
+        536,
+        1010,
+        148
+      ]
+    },
+    "marks": {
+      "calm": 1.3,
+      "soothe": 0.8,
+      "see": 1.05,
+      "mature": 0.75,
+      "leave": 0.9
+    },
+    "final": [
+      "오늘은 맏딸도",
+      "그냥 *딸이어도* 돼요"
+    ],
+    "cta": "맏딸이면 🌙 하나만 남겨요",
+    "say": [
+      [
+        "soothe",
+        "동생",
+        "으앙…",
+        "soothe",
+        null,
+        0.12,
+        1.15,
+        730,
+        770,
+        46
+      ],
+      [
+        "soothe",
+        "주인공",
+        "뚝, 내가 있잖아",
+        "soothe",
+        null,
+        0.8,
+        null,
+        440,
+        478,
+        46
+      ],
+      [
+        "parents",
+        "부모1",
+        "하아…",
+        "parents",
+        null,
+        0.2,
+        null,
+        640,
+        500,
+        44
+      ],
+      [
+        "parents",
+        "주인공",
+        "무슨 일 있어요?",
+        "parents",
+        null,
+        1.35,
+        null,
+        215,
+        665,
+        42
+      ],
+      [
+        "alone",
+        "주인공",
+        "괜찮아",
+        "fine",
+        "\"괜찮아",
+        0,
+        null,
+        420,
+        560,
+        56
+      ],
+      [
+        "kid",
+        "어른",
+        "철들었네",
+        "kid",
+        "철들었다는",
+        0,
+        null,
+        690,
+        470,
+        52
+      ]
+    ]
+  },
+  "caption_final": "집에서는 제일 어른인데, 위로받을 곳은 없는 맏딸 🌙\n\n동생이 울면 달래고\n부모님이 힘들어하면 먼저 알아채요.\n\n그런데 정작 본인이 힘들 땐\n\"괜찮아\" 한마디로 끝내요.\n\n철들었다는 말이 칭찬인 줄 알았는데\n사실은 기댈 차례를 계속 미뤄온 거예요.\n\n오늘은 맏딸도 그냥 딸이어도 돼요.\n\n집 맏딸 떠오르면, 말 대신 조용히 보내줘도 돼요.\n\n🔊 AI 음성으로 제작한 영상입니다.\n🎵 음악: 자체 제작 음원 (노란목도리)\n\n#맏딸 #장녀 #가족 #공감 #노란목도리상담소"
+}
