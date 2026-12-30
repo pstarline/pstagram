@@ -1,0 +1,480 @@
+{
+  "source": {
+    "url": "https://www.instagram.com/reel/DhddZGmo0t1/",
+    "account": "little.souls.world",
+    "formula": "Identity Paradox",
+    "note": "주제·대본·CTA 는 Muse 지시서 episodes/gemini-paradox (2026-12-31, 이슈 #4)"
+  },
+  "hooks": [
+    {
+      "formula_id": 22,
+      "formula": "Contrarian Flip",
+      "spoken": "오월 쌍둥이와 유월 쌍둥이는 달라요.",
+      "onscreen": "쌍둥이자리의 역설",
+      "gloss_en": "May Geminis and June Geminis are not the same.",
+      "score": 59.0,
+      "verdict": "OK",
+      "weakest": "ADDRESS",
+      "flags": []
+    },
+    {
+      "formula_id": 3,
+      "formula": "Nobody Tells You",
+      "spoken": "쌍둥이자리가 두 종류라는 건 아무도 말 안 해줘요.",
+      "onscreen": "쌍둥이자리의 역설",
+      "gloss_en": "Nobody tells you there are two kinds of Gemini.",
+      "score": 84.4,
+      "verdict": "STRONG",
+      "weakest": "STAKES",
+      "flags": []
+    },
+    {
+      "formula_id": 2,
+      "formula": "Negative Command",
+      "spoken": "쌍둥이자리를 다 똑같다고 하지 마세요.",
+      "onscreen": "쌍둥이자리의 역설",
+      "gloss_en": "Stop saying all Geminis are the same.",
+      "score": 80.2,
+      "verdict": "STRONG",
+      "weakest": "STAKES",
+      "flags": []
+    }
+  ],
+  "beats": [
+    {
+      "role": "HOOK",
+      "act": "hook",
+      "text": "오월 쌍둥이와 유월 쌍둥이는 달라요.",
+      "onscreen": "쌍둥이자리의 역설",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "may",
+      "text": "오월생은 겉은 차분한데, 속에선 생각이 백 개쯤 돌아요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "june",
+      "text": "유월생은 말하다 보면, 그제야 자기 마음을 알아요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "both",
+      "text": "같은 별자리인데, 마음이 정리되는 방식이 반대예요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "PAYOFF",
+      "act": "scarf",
+      "text": "조용하다고 가벼운 게 아니고, 시끄럽다고 얕은 것도 아니에요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "LOOP",
+      "act": "you",
+      "text": "당신은 오월이에요, 유월이에요?",
+      "onscreen": "",
+      "visual": ""
+    }
+  ],
+  "caption": "같은 쌍둥이자리인데, 5월생과 6월생은 마음 정리하는 방식이 반대예요 🌙\n\n5월생은 겉은 차분한데\n속에선 생각이 백 개쯤 돌아요.\n\n6월생은 말하다 보면\n그제야 자기 마음을 알아요.\n\n조용하다고 가벼운 게 아니고\n시끄럽다고 얕은 것도 아니에요.\n\n당신은 5월이에요, 6월이에요?\n쌍둥이자리 친구 떠오르면 조용히 보내줘도 돼요.",
+  "hashtags": [
+    "쌍둥이자리",
+    "별자리",
+    "성격",
+    "공감",
+    "노란목도리상담소"
+  ],
+  "voice": "F1",
+  "speed": 0.93,
+  "tight": true,
+  "gap": 0.8,
+  "tail": 2.6,
+  "bgm": "night",
+  "twins": {
+    "title": "*쌍둥이자리*의 역설",
+    "dir": "output/20261231-gemini-paradox/shots",
+    "marks": {
+      "clear": 2.38
+    },
+    "spots": {
+      "hook": [
+        [
+          262,
+          1226,
+          0.68
+        ],
+        [
+          700,
+          1226,
+          0.68
+        ]
+      ],
+      "may": [
+        540,
+        1300,
+        0.8
+      ],
+      "june": [
+        372,
+        1300,
+        0.8
+      ],
+      "both": [
+        [
+          318,
+          1270,
+          0.72
+        ],
+        [
+          726,
+          1270,
+          0.72
+        ]
+      ]
+    },
+    "plates": {
+      "room": {
+        "fit": {
+          "keep": 1352,
+          "to": 1130,
+          "sy": 0.8,
+          "spread": true
+        }
+      },
+      "cool": {
+        "fit": {
+          "keep": 1378,
+          "to": 1168,
+          "sy": 0.84,
+          "spread": true
+        }
+      },
+      "warm": {
+        "fit": {
+          "keep": 1418,
+          "to": 1168,
+          "sy": 0.82,
+          "spread": true
+        },
+        "x": [
+          0,
+          815
+        ]
+      }
+    },
+    "pair": [
+      [
+        206.0,
+        472.1,
+        169.3
+      ],
+      [
+        382.0,
+        472.7,
+        174.4
+      ]
+    ],
+    "eyes": [
+      0.03,
+      0.03
+    ],
+    "thoughts": {
+      "hook": {
+        "head": [
+          262,
+          839.5
+        ],
+        "r0": 176,
+        "size": 28,
+        "n": 34,
+        "region": [
+          24,
+          424,
+          504,
+          884
+        ]
+      },
+      "may": {
+        "head": [
+          540,
+          845.3
+        ],
+        "r0": 196,
+        "size": 26.5,
+        "n": 100,
+        "region": [
+          36,
+          424,
+          1044,
+          910
+        ],
+        "avoid": [
+          [
+            60,
+            430,
+            176,
+            580
+          ]
+        ]
+      },
+      "both": true
+    },
+    "talks": {
+      "hook": {
+        "head": [
+          700,
+          839.5,
+          120.9
+        ],
+        "region": [
+          520,
+          424,
+          1064,
+          1230
+        ],
+        "rays": [
+          121,
+          91,
+          63,
+          37,
+          14,
+          -9,
+          -31
+        ],
+        "big": 1.1,
+        "step": 0.75
+      },
+      "june": {
+        "head": [
+          372,
+          845.3,
+          142.3
+        ],
+        "region": [
+          486,
+          424,
+          1056,
+          1290
+        ],
+        "rays": [
+          49,
+          25,
+          3,
+          -19
+        ]
+      },
+      "both": {
+        "head": [
+          726,
+          860.8,
+          128.0
+        ],
+        "region": [
+          664,
+          424,
+          1062,
+          1230
+        ],
+        "rays": [
+          72,
+          44,
+          19,
+          -4,
+          -26
+        ],
+        "big": 1.0
+      },
+      "both_in": {
+        "head": [
+          318,
+          860.8,
+          128.0
+        ],
+        "region": [
+          24,
+          590,
+          440,
+          1230
+        ],
+        "rays": [
+          198,
+          174,
+          150,
+          126,
+          102
+        ],
+        "step": 0.9,
+        "big": 0.95
+      }
+    },
+    "knot": [
+      372,
+      558,
+      98
+    ],
+    "stars": {
+      "both": [
+        528,
+        424,
+        236
+      ],
+      "pair": [
+        552,
+        424,
+        246
+      ]
+    },
+    "tags": {
+      "hook": [
+        [
+          262,
+          1310,
+          60
+        ],
+        [
+          700,
+          1310,
+          60
+        ]
+      ],
+      "pair": [
+        [
+          386,
+          1402,
+          58
+        ],
+        [
+          716,
+          1402,
+          58
+        ]
+      ]
+    },
+    "final": [
+      "*조용하다고* 가벼운 게 아니고",
+      "*시끄럽다고* 얕은 것도 아니에요"
+    ],
+    "cta": "당신은 *5월*이에요, *6월*이에요?",
+    "heads": {
+      "may": [
+        540,
+        845.3,
+        142.3
+      ],
+      "june": [
+        372,
+        845.3,
+        142.3
+      ],
+      "hook": [
+        262,
+        839.5,
+        120.9
+      ],
+      "both": [
+        318,
+        860.8,
+        128.0
+      ],
+      "pair": [
+        386.3,
+        885.2,
+        158.7
+      ]
+    }
+  },
+  "build": {
+    "duration": 27.46,
+    "beats": [
+      {
+        "i": 0,
+        "start": 0.0,
+        "end": 2.59,
+        "match": 0.867,
+        "heard": "5월 쌍둥이와 6월 쌍둥이는 달라요"
+      },
+      {
+        "i": 1,
+        "start": 3.39,
+        "end": 7.87,
+        "match": 0.87,
+        "heard": "5월생은 겉은 차분한데 속에선 생각이 100개쯤 돌아요."
+      },
+      {
+        "i": 2,
+        "start": 8.67,
+        "end": 12.46,
+        "match": 0.95,
+        "heard": "6월생은 말하다 보면 그제야 자기 마음을 알아요."
+      },
+      {
+        "i": 3,
+        "start": 13.26,
+        "end": 17.04,
+        "match": 1.0,
+        "heard": "같은 별자리인데 마음이 정리되는 방식이 반대예요"
+      },
+      {
+        "i": 4,
+        "start": 17.84,
+        "end": 22.11,
+        "match": 1.0,
+        "heard": "조용하다고 가벼운 게 아니고 시끄럽다고 얕은 것도 아니에요."
+      },
+      {
+        "i": 5,
+        "start": 22.91,
+        "end": 24.86,
+        "match": 0.846,
+        "heard": "당신은 5월이에요 6월이에요"
+      }
+    ],
+    "checks": [
+      "INFO beat 1 4.5s: 화면을 중간에 한 번 더 바꿈",
+      "INFO beat 4 4.3s: 화면을 중간에 한 번 더 바꿈"
+    ],
+    "caption_lint": [
+      [
+        "PASS",
+        "LENGTH",
+        "212 / 2200자"
+      ],
+      [
+        "PASS",
+        "FIRST LINE",
+        "첫 줄 40자"
+      ],
+      [
+        "PASS",
+        "HOOK IS CONCRETE",
+        "보이는 구간에 숫자/구체 표현 있음"
+      ],
+      [
+        "PASS",
+        "HASHTAGS",
+        "5개 (상한 5)"
+      ],
+      [
+        "WARN",
+        "ONE ASK",
+        "요청 0개 (1개 권장)"
+      ]
+    ],
+    "humanizer": {
+      "invisible": [],
+      "typographic": [],
+      "lexical": [],
+      "structures": []
+    },
+    "music": "자체 제작 음원 (노란목도리)"
+  },
+  "caption_final": "같은 쌍둥이자리인데, 5월생과 6월생은 마음 정리하는 방식이 반대예요 🌙\n\n5월생은 겉은 차분한데\n속에선 생각이 백 개쯤 돌아요.\n\n6월생은 말하다 보면\n그제야 자기 마음을 알아요.\n\n조용하다고 가벼운 게 아니고\n시끄럽다고 얕은 것도 아니에요.\n\n당신은 5월이에요, 6월이에요?\n쌍둥이자리 친구 떠오르면 조용히 보내줘도 돼요.\n\n🔊 AI 음성으로 제작한 영상입니다.\n🎵 음악: 자체 제작 음원 (노란목도리)\n\n#쌍둥이자리 #별자리 #성격 #공감 #노란목도리상담소"
+}

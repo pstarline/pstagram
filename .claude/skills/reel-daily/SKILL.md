@@ -161,6 +161,14 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - `grown` 은 Wan 컷을 `puppet.py clip` 으로 바꾼 것. Wan 움직임이 작으면 `moves`(부분만 밀기)와 `glance`(시선)를 더한다. 발과 배경은 상자 밖에 두어 고정한다.
 - 물음표·말풍선 뒤에 밝은 물건(스탠드, 문)이 오지 않게 배경을 옮기거나 그 높이만 어둡게 한다.
 
+## 화면: 같은데 다른 둘 (`twins`)
+좌우 대비(훅: 생각 풍선 / 쏟아지는 말) → 1 생각이 백 개까지 → 2 엉킨 선이 하트로 → 3 별자리 아래 둘 → 목도리 하나와 큰 문장 → 댓글 질문.
+비트의 `act`: hook → may → june → both → scarf → you. 컷은 `tools/wan/twins_shots.py`, 풍선·선·별자리는 `reels/twins.py` 가 그린다.
+- 음성 문장은 "오월", "유월"로 쓴다(숫자 기호는 검사가 막는다). 자막에는 5월, 6월로 나온다.
+- 작은 생각 풍선은 `halo`(머리 둘레 고리), 말풍선은 `fan`(부챗살, 멀수록 커짐)으로 놓는다. 서로도 머리와도 닿지 않는지 `crowd` 가 검사한다.
+- 대본의 개수와 화면의 개수를 맞춘다: `MANY`(100)와 다르면 검사가 막는다.
+- 둘이 목도리를 나눠 두른 그림은 Wan 정지 컷 하나를 `nudge` 와 기준 얼굴로 움직인다. 앞 장면의 빈 벤치는 같은 그림에서 사람만 지운 것이라 자리가 이어진다.
+
 ## Muse 지시서로 만드는 날 (예약 실행)
 `episodes/<slug>/script.md` 의 대본을 그대로 읽히고, 맨 아래 수정안을 우선한다. 승인 대신 키프레임을 직접 보고 고친다.
 끝나면 `episodes/<slug>/` 에 output.mp4, cover.jpg, plan.json 을 넣고 status.json 을 `video_ready`, owner `muse` 로 바꾼다. 게시는 Muse 가 한다.

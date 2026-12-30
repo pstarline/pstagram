@@ -7,3 +7,4 @@
 - 3편: `stills/friends_blank.png`(얼굴 지운 친구들, `tools/wan/troupe.py` 입력), `stills/ch_desk.png`, `ch_home.png`, `ch_end.png`.
 - 맏딸 편: 빈 방 `stills/od_fam.png`, `od_kid.png`, 얼굴 지운 `od_moon_blank.png`(`family_shots.py` 에 줄 때는 fam.png, kid.png, moon_blank.png 로), 움직임 원본 `od_alone.png`, `od_tie.png`.
 - 막내 편: 거실 문 `stills/yb_hook.png`, 복도 문 `yb_door.png`, 빈 식탁 `yb_table.png` (`youngest_shots.py` 에 줄 때는 hook.png, door.png, table.png 로, fam.png 는 `od_fam.png`), 움직임 원본 `yb_tie.png`.
+- 쌍둥이자리 편: 방 `stills/gm_room.png`, `gm_cool.png`, `gm_warm.png`, 빈 벤치 `gm_sky.png`, 얼굴 지운 둘 `gm_pair_blank.png` (`twins_shots.py` 에 줄 때는 `gm_` 를 뗀 이름으로).

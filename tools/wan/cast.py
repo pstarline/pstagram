@@ -176,10 +176,13 @@ def stage(path, zoom=1.0, at=(540, 1300), shift=(0, 0), light=1.0, up=0):
     return np.asarray(im.resize((W, H), Image.BICUBIC, (x, y, x + W / zoom, y + H / zoom))).astype(np.float32) * np.float32(light)
 
 
-def fit(path, keep, to, sy, light=1.0):
-    """배경의 세로만 sy 배로 줄여 높이 keep 을 to 에 맞춘다 (글자 자리를 비우려고). 남는 위쪽은 벽을 잇고 아래쪽은 바닥을 뒤집어 잇는다."""
+def fit(path, keep, to, sy, light=1.0, spread=False):
+    """배경의 세로만 sy 배로 줄여 높이 keep 을 to 에 맞춘다 (글자 자리를 비우려고). 남는 위쪽은 벽을 잇고 아래쪽은 바닥을 뒤집어 잇는다.
+    spread = 바닥을 뒤집지 않고 끝까지 늘인다 (마루처럼 줄무늬가 있어 꺾인 자리가 보일 때)."""
     im = np.asarray(Image.fromarray(load(path).clip(0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS)).astype(np.float32)
     y = keep + (np.arange(H) - to) / sy
+    if spread:
+        y = np.where(np.arange(H) > to, keep + (np.arange(H) - to) * (H - 1 - keep) / (H - 1 - to), y)
     y = np.abs(np.where(y > H - 1, 2 * (H - 1) - y, y)).clip(0, H - 1.001)
     i, k = y.astype(int), (y % 1)[:, None, None].astype(np.float32)
     return (im[i] * (1 - k) + im[i + 1] * k) * np.float32(light)

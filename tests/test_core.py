@@ -679,3 +679,65 @@ def test_nudge_moves_the_hands_and_leaves_the_feet():
     out, push = puppet.nudge(img, [move], 1.0)
     assert np.array_equal(same, img) and np.array_equal(out[141:], img[141:]) and np.array_equal(out[:, 101:], img[:, 101:])
     assert np.allclose(out[70:95, 45:75], img[62:87, 45:75], atol=0.1) and float(push(60, 80)[1]) == 8.0
+
+
+# ── twins: 5월과 6월의 쌍둥이 ─────────────────────────
+def _twins_scene(tmp_path, gap=0.8, tail=2.6, **cfg):
+    from PIL import Image
+
+    from reels import twins
+    says = ["오월 쌍둥이와 유월 쌍둥이는 달라요.", "오월생은 겉은 차분한데, 속에선 생각이 백 개쯤 돌아요.", "유월생은 말하다 보면, 그제야 자기 마음을 알아요.",
+            "같은 별자리인데, 마음이 정리되는 방식이 반대예요.", "조용하다고 가벼운 게 아니고, 시끄럽다고 얕은 것도 아니에요.", "당신은 오월이에요, 유월이에요?"]
+    beats, t = [], 0.0
+    for i, s in enumerate(says):
+        d = 0.42 * len(s.split()) + 0.6
+        ws = tts.align_words(s, [], d)
+        beats.append(tts.Beat(i, s, t, t + d, [W(w.text, w.start + t, w.end + t) for w in ws], s, 1.0))
+        t += d + gap
+    for sid, _ in twins.SHOTS:
+        Image.new("RGB", (108, 192), (40, 40, 90)).save(tmp_path / f"{sid}.png")
+    conf = dict(title="*쌍둥이자리*의 역설", dir=str(tmp_path), final=["*조용하다고* 가벼운 게 아니고", "*시끄럽다고* 얕은 것도 아니에요"], cta="당신은 *5월*이에요, *6월*이에요?",
+                heads=dict(hook=[282, 840, 121], may=[540, 845, 142], june=[372, 845, 142], both=[336, 839, 107], pair=[384, 890, 146]),
+                thoughts=dict(hook=dict(head=[282, 840], r0=176, size=28, n=34, region=[30, 424, 530, 880]),
+                              may=dict(head=[540, 845], r0=196, size=26.5, n=100, region=[36, 424, 1044, 910], avoid=[[60, 430, 176, 580]]), both=True),
+                talks=dict(hook=dict(head=[738, 840, 121], region=[556, 424, 1064, 1200], rays=[118, 88, 58, 31, 9, -12]),
+                           june=dict(head=[372, 845, 142], region=[486, 424, 1056, 1290], rays=[47, 24, 3, -18]),
+                           both=dict(head=[744, 839, 107], region=[600, 600, 1060, 1160], rays=[62, 34, 11, -11]),
+                           both_in=dict(head=[336, 839, 107], region=[24, 600, 480, 1160], rays=[190, 164, 138, 112])),
+                knot=[372, 558, 98], stars=dict(both=[540, 432, 250], pair=[540, 432, 230]), tags=dict(hook=[[282, 1310, 60], [738, 1310, 60]])) | cfg
+    return twins.Scene({"twins": conf, "beats": [{"act": a} for a in twins.Scene.ACTS]}, beats, [w for b in beats for w in b.words], beats[-1].end + tail)
+
+
+def test_twins_first_frame_contrast_and_question(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry
+    sc = _twins_scene(tmp_path)
+    assert sc.audit(fps=20) == []
+    assert {"제목", "자막", "이름표 5월", "이름표 6월"} <= set(sc.layout(0.0))
+    assert len(sc.thoughts(0.0)) >= 30 and len([q for q in sc.talks(0.0) if q[3] > 0.5]) >= 5              # 첫 프레임부터 좌우 대비
+    assert "큰 문장" in sc.layout(sc.second + 1) and "질문" in sc.layout(sc.total - 0.05) and sc.total - sc.ask >= 3
+    said = " ".join(w.text for ch in sc.chunks for w in ch)
+    assert "오월" not in said and "5월생은" in said and "6월생은" in said    # 소리는 오월, 자막은 5월
+    assert any("백 개쯤" in " ".join(w.text for w in ch) for ch in sc.chunks)                              # 수와 단위가 다른 줄로 갈리지 않는다
+    for _, t in sc.key_times():
+        carry.frame(sc, t)
+
+
+def test_twins_thoughts_grow_one_by_one_to_exactly_a_hundred(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _twins_scene(tmp_path)
+    a, b = sc.T["may"], sc.T["june"]
+    n = [len(sc.thoughts(a + 0.06 + i * (b - a - 0.2) / 40)) for i in range(41)]
+    assert n == sorted(n) and n[0] <= 3 and n[-1] == 100
+    few = _twins_scene(tmp_path, thoughts=dict(may=dict(head=[540, 845], r0=196, size=26.5, n=60, region=[36, 424, 1044, 910])))
+    assert "백 개쯤" in " ".join(few.audit(fps=2))
+
+
+def test_twins_knot_opens_into_a_heart_and_talk_stops(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import twins
+    sc = _twins_scene(tmp_path)
+    assert sc.knot(sc.T["june"])[3] == 0 and sc.knot(sc.T["both"] - 0.1)[3] == 1
+    assert sc.talks(sc.T["june"] + 0.5) and not sc.talks(sc.T["both"] - 0.1)
+    tip, left, right = (twins.scribble(s, 0, 1) for s in (0.5, 0.75, 0.25))
+    assert abs(tip[0]) < 1e-6 and tip[1] > 0.9 and abs(left[0] + right[0]) < 1e-6                           # 아래가 뾰족하고 좌우가 같은 하트
