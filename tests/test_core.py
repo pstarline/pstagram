@@ -478,6 +478,48 @@ def test_family_audit_follows_the_moving_head(tmp_path):
     assert bad and float(bad[0].split("s")[0]) > 2.6                        # 머리가 다가온 뒤에만 걸린다
 
 
+# ── youngest: 문밖의 막내 ────────────────────────────
+def _youngest_scene(tmp_path, gap=0.8, tail=4.4, **cfg):
+    from PIL import Image
+
+    from reels import youngest
+    says = ["막내는 사랑받은 게 아니에요.", "가족이 다 아는 이야기를, 막내만 나중에 들어요.", '어릴 땐 "넌 몰라도 돼"가 보호인 줄 알았거든요.',
+            "그런데 크고 나면, 그게 제일 외로운 말이에요.", "사랑받았다는 말 뒤에서, 혼자 큰 막내도 있어요.", "오늘은 막내한테 먼저 말해줘요."]
+    beats, t = [], 0.0
+    for i, s in enumerate(says):
+        d = 0.33 * len(s.split()) + 0.6
+        ws = tts.align_words(s, [], d)
+        beats.append(tts.Beat(i, s, t, t + d, [W(w.text, w.start + t, w.end + t) for w in ws], s, 1.0))
+        t += d + gap
+    for sid, _ in youngest.SHOTS:
+        Image.new("RGB", (108, 192), (40, 40, 90)).save(tmp_path / f"{sid}.png")
+    conf = dict(title="*막내*의 역설", dir=str(tmp_path), final=["사랑받았다는 말 뒤에서", "*혼자 큰* 막내도 있어요"],
+                cta="보호받은 막내예요, 혼자 큰 막내예요?", marks=dict(only=1.6), heads={s: [640, 980, 150] for s, _ in youngest.SHOTS},
+                say=[["kid", "어른", "넌 몰라도 돼", "kid", '"넌', 0, 1.9, 440, 596, 56]]) | cfg
+    return youngest.Scene({"youngest": conf, "beats": [{"act": a} for a in youngest.Scene.ACTS]}, beats, [w for b in beats for w in b.words], beats[-1].end + tail)
+
+
+def test_youngest_first_frame_big_line_and_question(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry
+    sc = _youngest_scene(tmp_path)
+    assert sc.audit(fps=30) == []
+    assert {"제목", "자막"} <= set(sc.layout(0.0))                           # 첫 프레임부터 제목과 훅 자막
+    assert "자막" not in sc.layout(sc.T["grown"] + 1) and "큰 문장" in sc.layout(sc.T["grown"] + 1)
+    assert {"자막", "질문"} <= set(sc.layout(sc.total - 0.05))               # 마지막 문장과 댓글 질문이 끝까지 함께
+    for _, t in sc.key_times():
+        carry.frame(sc, t)
+    assert "댓글 질문이 3초보다" in " ".join(_youngest_scene(tmp_path, tail=0.4).audit(fps=5))
+
+
+def test_youngest_question_mark_only_above_the_youngest(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _youngest_scene(tmp_path)
+    assert sc.question(sc.puzzled - 0.05) is None and sc.question(sc.T["kid"] + 0.1) is None
+    x, y, _ = sc.question(sc.puzzled + 0.5)
+    assert abs(x - 640) < 20 and y < 980 - 150                              # 머리 바로 위
+
+
 # ── puppet: 기준 얼굴 옮기기, 색 되돌리기 ──────────────
 def _puppet():
     pytest.importorskip("scipy")
@@ -598,3 +640,42 @@ def test_cast_stands_on_its_feet_and_never_slides(tmp_path):
     c.put(out, "blue", -90, 1300, 0.6)                                      # 화면 밖으로 나가도 멈추지 않는다
     c.put(out, "hero", 1500, 1300, 0.6)
     assert Image.fromarray(out.clip(0, 255).astype(np.uint8)).size == (1080, 1920)
+
+
+def test_door_swings_on_its_hinge_and_leaves_a_gap():
+    assert _puppet()
+    import numpy as np
+    import door
+    d = door.Door(190, 545, 640, 1244)
+    assert abs(d.edge(0, 960)[0] - 545) < 0.5                               # 닫히면 문틀에 딱 맞고
+    xs = [d.edge(a, 960)[0] for a in (0, 20, 45, 70)]
+    assert xs == sorted(xs, reverse=True)                                   # 열수록 끝이 경첩 쪽으로 온다
+    room = np.zeros((1920, 1080, 3), np.float32)
+    room[640:1244, 190:545] = 255
+    shut, ajar = room.copy(), room.copy()
+    d.draw(shut, 0), d.draw(ajar, 60)
+    assert shut[700:900, 200:535].max() < 200 and ajar[900, 500].min() == 255    # 닫히면 방이 안 보이고, 열리면 틈으로 보인다
+    assert door.spill(500, 545, 1244).sum() < door.spill(300, 545, 1244).sum()     # 틈이 넓을수록 빛도 넓다
+
+
+def test_reflected_light_on_the_chin_is_not_scarf():
+    import numpy as np
+    puppet = _puppet()
+    mask = np.zeros((60, 200), bool)
+    mask[30:, 20:180] = True
+    mask[24:30, 90:120] = True                                              # 턱에 비친 노란 빛
+    mask[26:30, 20:40] = mask[26:30, 160:180] = True                        # 양 끝은 원래 올라가 있다
+    out = puppet._level(mask, 76)
+    assert not out[:30, 60:150].any() and out[30:, 20:180].all()
+    assert out[26:30, 20:40].all() and out[26:30, 160:180].all()
+
+
+def test_nudge_moves_the_hands_and_leaves_the_feet():
+    import numpy as np
+    puppet = _puppet()
+    img = np.random.default_rng(0).uniform(0, 255, (200, 120, 3)).astype(np.float32)
+    move = {"x": [20, 40, 80, 100], "y": [40, 60, 100, 140], "dy": [[0, 0], [1, 8]]}
+    same, _ = puppet.nudge(img, [move], 0.0)
+    out, push = puppet.nudge(img, [move], 1.0)
+    assert np.array_equal(same, img) and np.array_equal(out[141:], img[141:]) and np.array_equal(out[:, 101:], img[:, 101:])
+    assert np.allclose(out[70:95, 45:75], img[62:87, 45:75], atol=0.1) and float(push(60, 80)[1]) == 8.0

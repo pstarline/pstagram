@@ -154,6 +154,13 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - 말풍선은 `family.say`: [컷, 말하는 사람, 글, act, 기준 단어, 늦출 초, 떠 있는 초, 가운데 x, 윗변 y, 크기].
 - 새 이야기에서 여러 명이 필요하면 Wan 에 맡기지 말고 `cast.Cast.put` 으로 장면을 짠다. 옮겨 갈 때는 `hops` (떠서 이동, 미끄러짐 없음).
 
+## 화면: 문을 사이에 둔 이야기 (`youngest`)
+밝은 방과 어두운 복도(훅) → 1 혼자만 모르는 이야기 → 2 닫히는 문 → 3 빈 식탁 → 큰 문장 → 문이 열리고 댓글 질문.
+비트의 `act`: hook → later → kid → table → grown → tell. 만드는 순서는 `family` 와 같고 그리는 도구만 `tools/wan/youngest_shots.py`.
+- 여닫는 문은 `tools/wan/door.py` 의 `Door`(경첩, 두께, 원근)와 `spill`(문틈에서 새는 빛)로 그린다. 문 자리는 plan 의 `youngest.sets`: 문틀 [왼, 오], 안쪽 기둥 [왼, 오], 위, 바닥. 새 배경이면 눈금을 얹어 다시 잰다.
+- `grown` 은 Wan 컷을 `puppet.py clip` 으로 바꾼 것. Wan 움직임이 작으면 `moves`(부분만 밀기)와 `glance`(시선)를 더한다. 발과 배경은 상자 밖에 두어 고정한다.
+- 물음표·말풍선 뒤에 밝은 물건(스탠드, 문)이 오지 않게 배경을 옮기거나 그 높이만 어둡게 한다.
+
 ## Muse 지시서로 만드는 날 (예약 실행)
 `episodes/<slug>/script.md` 의 대본을 그대로 읽히고, 맨 아래 수정안을 우선한다. 승인 대신 키프레임을 직접 보고 고친다.
 끝나면 `episodes/<slug>/` 에 output.mp4, cover.jpg, plan.json 을 넣고 status.json 을 `video_ready`, owner `muse` 로 바꾼다. 게시는 Muse 가 한다.

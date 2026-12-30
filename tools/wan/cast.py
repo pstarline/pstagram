@@ -42,12 +42,38 @@ def sprites(still=HERE / "stills" / "friends_blank.png", ref=HERE / "face_ref.pn
     return out
 
 
+def ease(u, a, b):
+    k = np.clip((u - a) / (b - a), 0, 1)
+    return float(k * k * (3 - 2 * k))
+
+
+def wave(u, period, ph=0.0):
+    return float(np.sin(2 * np.pi * (u / period + ph)))
+
+
+def blink(u, *at):
+    return max([0.0] + [1 - abs(u - q) / 0.1 for q in at])
+
+
+def hops(u, start, x, step, n, high=46, beat=0.30):
+    """제자리에서 n 번 폴짝폴짝 옮겨 간다 → (x, 뜬 높이, 키 비율). 바닥에 닿아 있는 동안은 움직이지 않는다."""
+    q = (u - start) / beat
+    if q <= 0:
+        return x, 0.0, 1 - 0.05 * ease(u, start - 0.14, start)
+    i = min(int(q), n)
+    p = q - i if i < n else 0.0
+    fly = float(np.clip((p - 0.12) / 0.76, 0, 1))
+    return x + step * (i + fly), high * 4 * fly * (1 - fly), 1 + 0.05 * np.sin(np.pi * fly) - 0.05 * (fly in (0, 1))
+
+
 class Cast:
     def __init__(self, ref=HERE / "face_ref.png"):
         self.body, self.cache = sprites(), {}
-        self.face, self.open = Face(ref), Face(ref)
-        p, px, py = self.open.part["mouth"]
-        self.open.part["mouth"] = (np.ones_like(p), px, py)                 # 입을 벌릴 때는 다문 입을 지운다
+        self.face, self.open, self.glad = Face(ref), Face(ref), Face(ref)
+        for face, names in ((self.open, ("mouth",)), (self.glad, ("mouth", "eye_l", "eye_r"))):
+            for n in names:                                                 # 입을 벌리거나 웃는 눈일 때는 원래 입·눈을 지운다
+                p, px, py = face.part[n]
+                face.part[n] = (np.ones_like(p), px, py)
 
     def scaled(self, who, s):
         """크기마다 한 번만 줄여 둔다 (줄일 때 뜨개 무늬가 자글거리지 않게 먼저 흐린다)."""
@@ -60,9 +86,9 @@ class Cast:
         return self.cache[key]
 
     def put(self, img, who, x, y, k=1.0, bend=0.0, sy=1.0, up=0.0, look=0.0, nod=0.0, mood="smile", blink=0.0, mouth=0.0,
-            tear=None, light=1.0, blush=0.75, shadow=0.6):
+            joy=False, tear=None, light=1.0, blush=0.75, shadow=0.6):
         """캐릭터 하나를 그리고 머리 (x, y, 반지름)을 돌려준다.
-        bend = 머리가 옆으로 간 거리(원본 px), sy = 키 비율, up = 발이 뜬 높이, look/nod = 얼굴의 좌우/상하 자리, tear = 눈물이 흐른 정도 0~1."""
+        bend = 머리가 옆으로 간 거리(원본 px), sy = 키 비율, up = 발이 뜬 높이, look/nod = 얼굴의 좌우/상하 자리, tear = 눈물이 흐른 정도 0~1, joy = 웃는 눈(^ ^)."""
         kind = "hero" if who == "hero" else "pal"
         (fx, fy), (hx, hy, D) = FOOT[kind], HEAD[kind]
         s, sx, HT = k * Z, 1 / np.sqrt(sy), 300
@@ -85,8 +111,14 @@ class Cast:
         deg = np.degrees(np.arctan(1.6 * bend * hh ** 0.6 / HT))
         ex, ey = cx + look * D, cy + (0.03 + nod) * D
         gap = 1 - min(abs(look) * 1.6, 0.4)
-        (self.open if mouth > 0.2 else self.face).draw(img, ex, ey, D, mood, blush, (1, gap) if look > 0 else (gap, 1), blink, deg)
-        if mouth > 0.2:
+        (self.glad if joy else self.open if mouth > 0.2 else self.face).draw(img, ex, ey, D, mood, blush, (1, gap) if look > 0 else (gap, 1), blink, deg)
+        if joy:
+            r = np.radians(deg)
+            for side in (-1, 1):
+                ox, oy = side * 0.148 * D * (gap if side * look > 0 else 1), 0.022 * D
+                _arch(img, ex + ox * np.cos(r) - oy * np.sin(r), ey + ox * np.sin(r) + oy * np.cos(r), 0.050 * D, 0.0135 * D, deg)
+        if mouth > 0.2 or joy:
+            mouth = max(mouth, 0.25)
             r = np.radians(deg)
             _mouth(img, ex - np.sin(r) * 0.172 * D, ey + np.cos(r) * 0.172 * D, 0.046 * D, (0.012 + 0.032 * mouth) * D, mood == "sad")
         if tear is not None:
@@ -101,6 +133,17 @@ def _spot(img, x, y, r):
     y0, x0 = max(int(y - r), 0), max(int(x - r), 0)
     y1, x1 = max(min(int(y + r), H), y0), max(min(int(x + r), W), x0)
     return (slice(y0, y1), slice(x0, x1)), _OX[y0:y1, x0:x1] - x, _OY[y0:y1, x0:x1] - y
+
+
+def _arch(img, x, y, a, w, deg):
+    """웃느라 감은 눈: 위로 볼록한 활 모양. a = 반너비, w = 굵기의 반."""
+    at, u, v = _spot(img, x, y, a * 2 + 6)
+    c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    u, v = u * c + v * s, -u * s + v * c
+    q = np.arctan2(u, -v).clip(-1.15, 1.15)                                 # 원호 위에서 가장 가까운 점까지의 거리
+    d = np.hypot(u - a * 1.08 * np.sin(q), v + a * 1.08 * np.cos(q))
+    k = ((w - d) / 1.4 + 0.5).clip(0, 1)[..., None]
+    img[at] = img[at] * (1 - k) + np.float32([26, 24, 32]) * k
 
 
 def _mouth(img, x, y, a, b, sad=False):
@@ -131,6 +174,15 @@ def stage(path, zoom=1.0, at=(540, 1300), shift=(0, 0), light=1.0, up=0):
     x = float(np.clip(at[0] - (at[0] + shift[0]) / zoom, 0, W - W / zoom))
     y = float(np.clip(at[1] - (at[1] + shift[1]) / zoom, 0, H - H / zoom))
     return np.asarray(im.resize((W, H), Image.BICUBIC, (x, y, x + W / zoom, y + H / zoom))).astype(np.float32) * np.float32(light)
+
+
+def fit(path, keep, to, sy, light=1.0):
+    """배경의 세로만 sy 배로 줄여 높이 keep 을 to 에 맞춘다 (글자 자리를 비우려고). 남는 위쪽은 벽을 잇고 아래쪽은 바닥을 뒤집어 잇는다."""
+    im = np.asarray(Image.fromarray(load(path).clip(0, 255).astype(np.uint8)).resize((W, H), Image.LANCZOS)).astype(np.float32)
+    y = keep + (np.arange(H) - to) / sy
+    y = np.abs(np.where(y > H - 1, 2 * (H - 1) - y, y)).clip(0, H - 1.001)
+    i, k = y.astype(int), (y % 1)[:, None, None].astype(np.float32)
+    return (im[i] * (1 - k) + im[i + 1] * k) * np.float32(light)
 
 
 def shoot(out, frame, n, part=(0, 1)):

@@ -290,6 +290,15 @@ def _scarf(img, rim):
     return nd.binary_dilation(low & (nd.uniform_filter(img[..., 2] - 0.35 * img[..., 0], 5) < 0), iterations=3)
 
 
+def _level(mask, wide):
+    """목도리 윗선에서 폭 wide 보다 좁게 솟은 혹을 깎는다: 턱에 비친 노란 반사광은 목도리가 아니다."""
+    cols = np.flatnonzero(mask.any(0))
+    if not len(cols):
+        return mask
+    top = np.interp(np.arange(mask.shape[1]), cols, mask.argmax(0)[cols])
+    return mask & (np.arange(mask.shape[0])[:, None] >= nd.grey_closing(top, int(wide), mode="nearest"))
+
+
 def _marks(img, D, rim):
     """머리 안의 어두운 부위들 [(가운데 x, y, 너비, 높이, 넓이)], 그 자리, 옅은 자리, 머리 자리(bool)."""
     lum = nd.gaussian_filter(img.mean(-1), 0.7)
@@ -367,7 +376,7 @@ def wipe(frames, head, face, still=None):
         yy, xx = np.mgrid[0:ball.shape[0], 0:ball.shape[1]].astype(np.float32)
         for f, rim in zip(out[:, y0:y1, x0:x1], rims):
             m = ((0.97 - np.hypot((xx - rim[0]) / rim[2], (yy - rim[1]) / rim[3])) / 0.14).clip(0, 1)
-            m = m * m * (3 - 2 * m) * (1 - nd.gaussian_filter(_scarf(f, rim).astype(np.float32), 1.0))
+            m = m * m * (3 - 2 * m) * (1 - nd.gaussian_filter(_level(_scarf(f, rim), 0.36 * D).astype(np.float32), 1.0))
             f += m[..., None] * (nd.shift(ball, (rim[1] - home[1], rim[0] - home[0], 0), order=1, mode="nearest") - f)
     # 많이 돌린 고개는 눈이 테두리에 걸린다: 가운데에서 0.22 D 안쪽으로 부드럽게 묶고, 돌아간 만큼 좁힌다
     dx = 0.26 * np.tanh((t[:, 0] - rims[:, 0]) / D / 0.26)
@@ -443,11 +452,49 @@ def unify(img, heads, face, blush=0.75, scarf=True):
     return blank, out, fitted
 
 
+def _keys(t, keys):
+    """[(초, 값), ...] 사이를 부드럽게 잇는다."""
+    ts, vs = zip(*keys)
+    i = int(np.clip(np.searchsorted(ts, t) - 1, 0, max(len(ts) - 2, 0)))
+    if len(ts) < 2 or t <= ts[0]:
+        return vs[0]
+    k = min((t - ts[i]) / (ts[i + 1] - ts[i]), 1.0)
+    return vs[i] + (vs[i + 1] - vs[i]) * k * k * (3 - 2 * k)
+
+
+def _hold(v, a, b, c, d):
+    """a 에서 0, b~c 에서 1, d 에서 다시 0."""
+    k = np.minimum((v - a) / (b - a), (d - v) / (d - c)).clip(0, 1)
+    return k * k * (3 - 2 * k)
+
+
+def nudge(img, moves, t, z=1.0):
+    """그림의 한 부분만 밀어 움직인다. moves = [{"x": [a,b,c,d], "y": [a,b,c,d], "dx": [(초, 칸)], "dy": [(초, 칸)]}]: 상자 밖(발, 문)은 꼼짝하지 않는다.
+    (그림, 자리 (x, y) 가 얼마나 밀렸는지 알려 주는 함수) 를 돌려준다. 칸 단위는 스틸 기준, z = 그림/스틸 배율."""
+    now = [(m["x"], m["y"], _keys(t, m.get("dx", [(0, 0)])) * z, _keys(t, m.get("dy", [(0, 0)])) * z) for m in moves]
+    if not any(abs(dx) + abs(dy) > 0.02 for _, _, dx, dy in now):
+        return img, lambda x, y: (0.0, 0.0)
+
+    def push(x, y):
+        w = [_hold(x / z, *bx) * _hold(y / z, *by) for bx, by, _, _ in now]
+        return sum(k * m[2] for k, m in zip(w, now)), sum(k * m[3] for k, m in zip(w, now))
+    x0, x1 = (int(f(f(m["x"]) for m in moves) * z) for f in (min, max))
+    y0, y1 = (int(f(f(m["y"]) for m in moves) * z) for f in (min, max))
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1 + 1, img.shape[1]), min(y1 + 1, img.shape[0])
+    Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    dx, dy = push(X, Y)
+    out = img.copy()
+    for c in range(3):
+        out[y0:y1, x0:x1, c] = nd.map_coordinates(img[..., c], (Y - dy, X - dx), order=1, mode="nearest")
+    return out, push
+
+
 def clip(src, still, head, out, seconds, face, mood="smile", blush=0.7, skip=3, until=None, pingpong=False, down=0,
-         blinks=(), cover=()):
+         blinks=(), cover=(), moves=(), glance=()):
     """Wan mp4 → 스틸 색으로 → 얼굴을 지우고 필요한 길이의 30fps 로 → 매 장 기준 얼굴을 그려 jpg 로 저장 (reels/film.py 가 읽는다).
     head = 스틸에서 머리의 (가운데 x, y, 지름). skip/until 은 버릴 앞 장 수와 쓸 마지막 장.
-    blinks = 눈을 깜빡일 시각(초), cover = 메울 자리 [(x, y, 반너비, 반높이)]: Wan 이 멋대로 그린 상표 같은 것."""
+    blinks = 눈을 깜빡일 시각(초), cover = 메울 자리 [(x, y, 반너비, 반높이)]: Wan 이 멋대로 그린 상표 같은 것.
+    moves = Wan 움직임이 작을 때 더하는 몸짓(nudge), glance = [(초, 얼굴을 옆으로 돌리는 양)]: 머리 지름의 비율, 왼쪽이 음수."""
     import subprocess
     import tempfile
     from pathlib import Path
@@ -483,7 +530,15 @@ def clip(src, still, head, out, seconds, face, mood="smile", blush=0.7, skip=3, 
             k = min(i / 30 * rate, len(t) - 1)
             x, y, deg, gap = (np.interp(k, np.arange(len(t)), t[:, c]) for c in range(4))
             eye = max([np.interp(k, np.arange(len(t)), shut)] + [max(0.0, 1 - abs(i / 30 - q) / 0.1) for q in blinks])
-            face.draw(img, x * z, y * z, D * z, mood, blush, _squeeze(x - head[0], gap), eye, deg)
+            x, y, turn = x * z, y * z, 0.0
+            if moves:
+                img, push = nudge(img, moves, i / 30, z)
+                dx, dy = push(x, y)
+                x, y = x + float(dx), y + float(dy)
+            if glance:
+                turn = _keys(i / 30, glance)
+                gap = gap * (1 - 0.9 * abs(turn))
+            face.draw(img, x + turn * D * z, y, D * z, mood, blush, _squeeze(x / z + turn * D - head[0], gap), eye, deg)
             Image.fromarray(img.clip(0, 255).astype(np.uint8)).save(out / f"{i + 1:04d}.jpg", quality=95)
         p.stdout.close()
         p.wait()

@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-from cast import Cast, shoot, stage
+from cast import Cast, blink, ease, hops, shoot, stage, wave
 from puppet import save
 
 PLAN, SRC, OUT = sys.argv[1:4]
@@ -17,30 +17,6 @@ T["hook"], T["end"] = 0.0, PLAN["build"]["duration"]
 MARK = PLAN["family"]["marks"]                                              # 말에 맞춘 순간 (컷이 시작한 뒤 초)
 MOON = PLAN["family"]["moon_head"]                                          # 화면에 놓인 moon_blank 머리 (x, y, 지름)
 C = Cast()
-
-
-def ease(u, a, b):
-    k = np.clip((u - a) / (b - a), 0, 1)
-    return float(k * k * (3 - 2 * k))
-
-
-def wave(u, period, ph=0.0):
-    return float(np.sin(2 * np.pi * (u / period + ph)))
-
-
-def blink(u, *at):
-    return max([0.0] + [1 - abs(u - q) / 0.1 for q in at])
-
-
-def hops(u, start, x, step, n, high=46, beat=0.30):
-    """제자리에서 n 번 폴짝폴짝 옮겨 간다 → (x, 뜬 높이, 키 비율). 바닥에 닿아 있는 동안은 움직이지 않는다."""
-    q = (u - start) / beat
-    if q <= 0:
-        return x, 0.0, 1 - 0.05 * ease(u, start - 0.14, start)
-    i = min(int(q), n)
-    p = q - i if i < n else 0.0
-    fly = float(np.clip((p - 0.12) / 0.76, 0, 1))
-    return x + step * (i + fly), high * 4 * fly * (1 - fly), 1 + 0.05 * np.sin(np.pi * fly) - 0.05 * (fly in (0, 1))
 
 
 def hook(bg):
