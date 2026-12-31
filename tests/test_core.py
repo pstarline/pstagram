@@ -741,3 +741,57 @@ def test_twins_knot_opens_into_a_heart_and_talk_stops(tmp_path):
     assert sc.talks(sc.T["june"] + 0.5) and not sc.talks(sc.T["both"] - 0.1)
     tip, left, right = (twins.scribble(s, 0, 1) for s in (0.5, 0.75, 0.25))
     assert abs(tip[0]) < 1e-6 and tip[1] > 0.9 and abs(left[0] + right[0]) < 1e-6                           # 아래가 뾰족하고 좌우가 같은 하트
+
+
+def _reply_scene(tmp_path, gap=0.6, tail=1.8, **cfg):
+    from PIL import Image
+
+    from reels import reply
+    says = ["세 시간 전에 읽었는데, 아직도 답을 못 했어요.", "휴대폰은 손에 있는데, 손가락만 멈춰요.", "뭐라고 답할지 몰라서가 아니에요. 답하면 또 설명해야 할 것 같아서요.",
+            "그래서 읽고, 미루고, 미룬 만큼 더 미안해져요.", "사람이 싫은 게 아니에요. 오늘은 마음이 먼저 쉬고 싶은 거예요.", "읽고 미루는 편이에요, 안 읽고 미루는 편이에요?"]
+    beats, t = [], 0.0
+    for i, s in enumerate(says):
+        d = 0.40 * len(s.split()) + 0.4
+        ws = tts.align_words(s, [], d)
+        beats.append(tts.Beat(i, s, t, t + d, [W(w.text, w.start + t, w.end + t) for w in ws], s, 1.0))
+        t += d + gap
+    for sid, _ in reply.SHOTS:
+        Image.new("RGB", (108, 192), (40, 40, 90)).save(tmp_path / f"{sid}.png")
+    conf = dict(title=["*답장을 미루는*", "사람의 역설"], dir=str(tmp_path), hook_break=4, first=4, ago="3시간 전",
+                stack=dict(hook=[52, 990], hold=[52, 1180], later=[52, 1180]), ring=[230, 1130, 118, 212],
+                answer=dict(hold=["", [560, 560, 850, 656], [660, 684]], explain=["응, 좋아!", [420, 548, 720, 650], [600, 684]]),
+                explain=dict(size=40, step=0.3, say=[["그게 아니라", 560, 640], ["왜 늦었냐면", 300, 640], ["사실은", 800, 640], ["오해하지 마", 420, 556], ["요즘 좀", 690, 556]]),
+                final=["사람이 *싫은 게* 아니에요", "오늘은 *마음이 먼저*", "쉬고 싶은 거예요"], cta=["*읽고* 미루는 편이에요,", "*안 읽고* 미루는 편이에요?"],
+                heads=dict(hook=[760, 860, 150], hold=[640, 850, 150], explain=[540, 850, 150], later=[560, 880, 140], rest=[430, 890, 160])) | cfg
+    return reply.Scene({"reply": conf, "beats": [{"act": a} for a in reply.Scene.ACTS]}, beats, [w for b in beats for w in b.words], beats[-1].end + tail)
+
+
+def test_reply_first_frame_contrast_and_question(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry
+    sc = _reply_scene(tmp_path)
+    assert sc.audit(fps=20) == []
+    assert {"제목", "자막", "휴대폰", "3시간 전", "메시지1", "메시지4"} <= set(sc.layout(0.0))           # 첫 프레임부터 쌓인 메시지와 제목·훅
+    assert " ".join(sc.lead) == "세 시간 전에 읽었는데, 아직도 답을 못 했어요."
+    assert "큰 문장" in sc.layout(sc.third + 0.5) and "질문" in sc.layout(sc.total - 0.05) and sc.total - sc.ask >= 3
+    for _, t in sc.key_times():
+        carry.frame(sc, t)
+
+
+def test_reply_messages_pile_up_and_stay(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import reply
+    sc = _reply_scene(tmp_path)
+    n = [len(sc.messages(i * sc.T["hold"] / 50)) for i in range(50)]
+    assert n == sorted(n) and n[0] == 4 and n[-1] == reply.PILE
+    assert len(sc.messages(sc.T["hold"] + 1)) == len(sc.messages(sc.T["later"] + 1)) == reply.PILE            # 답하지 않았으니 그대로 쌓여 있다
+    clocks = [sum(m[3] > 0 for m in sc.messages(sc.T["later"] + i * (sc.T["rest"] - sc.T["later"]) / 30)) for i in range(30)]
+    assert clocks == sorted(clocks) and clocks[0] == 0 and clocks[-1] == reply.PILE
+
+
+def test_reply_answer_goes_away_before_explanations(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _reply_scene(tmp_path)
+    assert sc.answer(sc.sent - 0.3)[0] == "응, 좋아!" and not sc.explains(sc.sent - 0.3)
+    assert sc.answer(sc.T["later"] - 0.1) is None and len(sc.explains(sc.T["later"] - 0.1)) == 5
+    assert sc.answer(sc.T["explain"] - 0.1)[0] == ""                       # 1번의 답장 칸은 비어 있다

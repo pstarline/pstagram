@@ -169,8 +169,16 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - 대본의 개수와 화면의 개수를 맞춘다: `MANY`(100)와 다르면 검사가 막는다.
 - 둘이 목도리를 나눠 두른 그림은 Wan 정지 컷 하나를 `nudge` 와 기준 얼굴로 움직인다. 앞 장면의 빈 벤치는 같은 그림에서 사람만 지운 것이라 자리가 이어진다.
 
+## 화면: 답장을 미루는 밤 (`reply`)
+쌓이는 메시지와 엎어 둔 휴대폰(훅) → 1 들었다 내려놓기, 빈 답장 칸 → 2 답장 하나 뒤에 설명이 줄줄이 → 3 메시지마다 시계, 달이 움직임 → 목도리에 얼굴 묻기와 큰 문장 → 댓글 질문.
+비트의 `act`: hook → hold → explain → later → rest → ask. 컷은 `tools/wan/reply_shots.py`, 풍선과 시계는 `reels/reply.py` 가 그린다.
+- 메시지는 앱 화면처럼 그리지 않는다. 풍선 안은 막대와 점뿐이고 모두 일곱 개(`PILE`), 답하지 않았으니 뒤 컷에서도 그대로 남는다.
+- 휴대폰을 들고 내리는 동작은 두 손과 휴대폰을 한 상자로 묶어 `nudge` 로 민다. 팔이 따로 놀지 않는다.
+- 얼굴 묻기(`rest`)는 목도리 색으로 앞뒤를 나눠 머리만 목도리 뒤로 내린다.
+- 음성 타이밍이 바뀌면 `reels preview` → plan 의 `rings`, `cue` 를 새 시각으로 → 컷을 다시 그린다.
+
 ## Muse 지시서로 만드는 날 (예약 실행)
-`episodes/<slug>/script.md` 의 대본을 그대로 읽히고, 맨 아래 수정안을 우선한다. 승인 대신 키프레임을 직접 보고 고친다.
+`episodes/<slug>/script.md` 의 대본을 그대로 읽히고, 맨 아래 수정안을 우선한다. 지시서에 "첫 문장 교체 규칙"이 있으면 후보와 새 문장을 `skilltools.hookscore`(영어 직역 기준)로 재서 가장 높은 것을 쓰고 점수를 적는다. 승인 대신 키프레임을 직접 보고 고친다.
 끝나면 `episodes/<slug>/` 에 output.mp4, cover.jpg, plan.json 을 넣고 status.json 을 `video_ready`, owner `muse` 로 바꾼다. 게시는 Muse 가 한다.
 
 ## 화면: Blender 3D 장면 (예전)

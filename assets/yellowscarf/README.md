@@ -8,3 +8,4 @@
 - 맏딸 편: 빈 방 `stills/od_fam.png`, `od_kid.png`, 얼굴 지운 `od_moon_blank.png`(`family_shots.py` 에 줄 때는 fam.png, kid.png, moon_blank.png 로), 움직임 원본 `od_alone.png`, `od_tie.png`.
 - 막내 편: 거실 문 `stills/yb_hook.png`, 복도 문 `yb_door.png`, 빈 식탁 `yb_table.png` (`youngest_shots.py` 에 줄 때는 hook.png, door.png, table.png 로, fam.png 는 `od_fam.png`), 움직임 원본 `yb_tie.png`.
 - 쌍둥이자리 편: 방 `stills/gm_room.png`, `gm_cool.png`, `gm_warm.png`, 빈 벤치 `gm_sky.png`, 얼굴 지운 둘 `gm_pair_blank.png` (`twins_shots.py` 에 줄 때는 `gm_` 를 뗀 이름으로).
+- 답장 편: `stills/rd_hook_blank.png`, `rd_hold_blank.png`, `rd_down_blank.png`, `rd_end_blank.png` (얼굴 지운 것), 떼어 낸 휴대폰 `rd_phone_lit.png`, `rd_phone_back.png` (`reply_shots.py` 에 줄 때는 `rd_` 를 뗀 이름으로).

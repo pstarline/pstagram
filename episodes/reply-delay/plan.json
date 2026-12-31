@@ -1,0 +1,460 @@
+{
+  "source": {
+    "url": "https://www.instagram.com/reel/DhaN8UMB7Bv/",
+    "account": "explained.by.rick",
+    "formula": "Specific Moment",
+    "note": "주제·대본·CTA 는 Muse 지시서 episodes/reply-delay (2027-01-01). 첫 문장은 지시서의 교체 규칙에 따라 바꿈"
+  },
+  "hooks": [
+    {
+      "formula_id": 1,
+      "formula": "Specific Moment",
+      "spoken": "세 시간 전에 읽었는데, 아직도 답을 못 했어요.",
+      "onscreen": "답장을 미루는 사람의 역설",
+      "gloss_en": "You read it 3 hours ago. You still haven't replied.",
+      "score": 80.8,
+      "verdict": "STRONG",
+      "weakest": "STAKES",
+      "flags": []
+    },
+    {
+      "formula_id": 22,
+      "formula": "Contrarian Flip",
+      "spoken": "답장하기 싫은 게 아니에요. 답장하면 계속 이어질까 봐 무서운 거예요.",
+      "onscreen": "답장을 미루는 사람의 역설",
+      "gloss_en": "It's not that you don't want to reply. You're scared it will keep going if you reply.",
+      "score": 62.2,
+      "verdict": "OK",
+      "weakest": "LENGTH",
+      "flags": []
+    },
+    {
+      "formula_id": 22,
+      "formula": "Contrarian Flip",
+      "spoken": "읽고도 답 못 하는 밤, 싫어서가 아니에요.",
+      "onscreen": "답장을 미루는 사람의 역설",
+      "gloss_en": "The nights you read it but can't reply, it's not because you hate them.",
+      "score": 48.1,
+      "verdict": "WEAK",
+      "weakest": "SPECIFICITY",
+      "flags": []
+    },
+    {
+      "formula_id": 3,
+      "formula": "Nobody Tells You",
+      "spoken": "답장이 늦을수록, 더 답하기 어려워지는 사람이 있어요.",
+      "onscreen": "답장을 미루는 사람의 역설",
+      "gloss_en": "The later you reply, the harder it gets to reply.",
+      "score": 37.8,
+      "verdict": "WEAK",
+      "weakest": "SPECIFICITY",
+      "flags": []
+    }
+  ],
+  "beats": [
+    {
+      "role": "HOOK",
+      "act": "hook",
+      "text": "세 시간 전에 읽었는데, 아직도 답을 못 했어요.",
+      "onscreen": "답장을 미루는 사람의 역설",
+      "visual": "",
+      "speed": 1.08
+    },
+    {
+      "role": "BODY",
+      "act": "hold",
+      "text": "휴대폰은 손에 있는데, 손가락만 멈춰요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "explain",
+      "text": "뭐라고 답할지 몰라서가 아니에요. 답하면 또 설명해야 할 것 같아서요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "BODY",
+      "act": "later",
+      "text": "그래서 읽고, 미루고, 미룬 만큼 더 미안해져요.",
+      "onscreen": "",
+      "visual": "",
+      "speed": 0.92
+    },
+    {
+      "role": "PAYOFF",
+      "act": "rest",
+      "text": "사람이 싫은 게 아니에요. 오늘은 마음이 먼저 쉬고 싶은 거예요.",
+      "onscreen": "",
+      "visual": ""
+    },
+    {
+      "role": "LOOP",
+      "act": "ask",
+      "text": "읽고 미루는 편이에요, 안 읽고 미루는 편이에요?",
+      "onscreen": "",
+      "visual": ""
+    }
+  ],
+  "caption": "세 시간 전에 읽었는데, 아직도 답을 못 했어요 🌙\n\n답장하기 싫은 게 아니에요.\n휴대폰은 손에 있는데\n손가락만 멈추는 밤이 있어요.\n\n답하면 또 설명해야 할 것 같아서\n읽고, 미루고,\n미룬 만큼 더 미안해져요.\n\n사람이 싫은 게 아니에요.\n오늘은 마음이 먼저 쉬고 싶은 거예요.\n\n읽고 미루는 편이에요, 안 읽고 미루는 편이에요?\n답장 미루는 친구 떠오르면 조용히 보내줘도 돼요.",
+  "hashtags": [
+    "답장",
+    "인간관계",
+    "공감",
+    "위로",
+    "노란목도리상담소"
+  ],
+  "voice": "F1",
+  "speed": 0.95,
+  "tight": true,
+  "gap": 0.6,
+  "tail": 1.7,
+  "bgm": "night",
+  "reply": {
+    "title": [
+      "*답장을 미루는*",
+      "사람의 역설"
+    ],
+    "dir": "output/20270101-reply-delay/shots",
+    "hook_break": 4,
+    "first": 4,
+    "ago": "3시간 전",
+    "stack": {
+      "hook": [
+        52,
+        872
+      ],
+      "hold": [
+        52,
+        1110
+      ],
+      "later": [
+        52,
+        1150
+      ]
+    },
+    "ring": [
+      262,
+      1057,
+      147,
+      319
+    ],
+    "answer": {
+      "hold": [
+        "",
+        [
+          560,
+          546,
+          850,
+          638
+        ],
+        [
+          610,
+          672
+        ]
+      ],
+      "explain": [
+        "응, 좋아!",
+        [
+          430,
+          536,
+          730,
+          636
+        ],
+        [
+          580,
+          672
+        ]
+      ]
+    },
+    "explain": {
+      "size": 38,
+      "step": 0.3,
+      "say": [
+        [
+          "그게 아니라",
+          560,
+          624
+        ],
+        [
+          "왜 늦었냐면",
+          316,
+          624
+        ],
+        [
+          "사실은",
+          785,
+          624
+        ],
+        [
+          "오해하지 마",
+          410,
+          532
+        ],
+        [
+          "요즘 좀",
+          622,
+          532
+        ],
+        [
+          "내 말은",
+          800,
+          532
+        ]
+      ]
+    },
+    "final": [
+      "사람이 *싫은 게* 아니에요",
+      "오늘은 *마음이 먼저*",
+      "쉬고 싶은 거예요"
+    ],
+    "cta": [
+      "*읽고* 미루는 편이에요,",
+      "*안 읽고* 미루는 편이에요?"
+    ],
+    "cta_y": 1388,
+    "heads": {
+      "hook": [
+        772.5,
+        804.6,
+        163.2
+      ],
+      "hold": [
+        571.9,
+        837.6,
+        155.8
+      ],
+      "explain": [
+        571.9,
+        837.6,
+        155.8
+      ],
+      "later": [
+        577.5,
+        855.7,
+        152.0
+      ],
+      "rest": [
+        466.9,
+        911.4,
+        162.7
+      ]
+    },
+    "plates": {
+      "hook": {
+        "head": [
+          412.0,
+          455.8,
+          174.1
+        ],
+        "eyes": 0.03,
+        "seat": 668,
+        "shift": -50,
+        "lit": [
+          262,
+          1267,
+          1.35
+        ],
+        "hand": [
+          [
+            268,
+            286,
+            328,
+            350
+          ],
+          [
+            560,
+            612,
+            652,
+            682
+          ],
+          [
+            -3,
+            17
+          ]
+        ]
+      },
+      "hold": {
+        "head": [
+          305.0,
+          473.4,
+          166.2
+        ],
+        "eyes": 0.03,
+        "seat": 640,
+        "shift": -50,
+        "phone": [
+          316.5,
+          626
+        ],
+        "hands": [
+          [
+            198,
+            232,
+            402,
+            430
+          ],
+          [
+            575,
+            618,
+            662,
+            700
+          ]
+        ],
+        "lift": [
+          13,
+          0
+        ],
+        "sides": [
+          205,
+          408,
+          606
+        ]
+      },
+      "down": {
+        "head": [
+          308.0,
+          462.2,
+          162.2
+        ],
+        "eyes": 0.03,
+        "seat": 640,
+        "shift": -11,
+        "window": [
+          403,
+          247,
+          559,
+          436
+        ]
+      },
+      "end": {
+        "head": [
+          249.0,
+          486.1,
+          173.6
+        ],
+        "eyes": 0.03,
+        "deep": 0.24
+      }
+    },
+    "rings": [
+      0.35,
+      1.21,
+      2.06
+    ],
+    "cue": {
+      "sent": 9.36
+    },
+    "lines": {
+      "hold": [
+        3,
+        2
+      ],
+      "explain": [
+        2,
+        2,
+        2,
+        4
+      ],
+      "later": [
+        2,
+        1,
+        4
+      ]
+    }
+  },
+  "build": {
+    "duration": 27.19,
+    "beats": [
+      {
+        "i": 0,
+        "start": 0.0,
+        "end": 2.97,
+        "match": 0.944,
+        "heard": "3시간 전에 읽었는데 아직도 답을 못했어요."
+      },
+      {
+        "i": 1,
+        "start": 3.57,
+        "end": 6.34,
+        "match": 1.0,
+        "heard": "휴대폰은 손에 있는데 손가락만 멈춰요."
+      },
+      {
+        "i": 2,
+        "start": 6.94,
+        "end": 12.01,
+        "match": 1.0,
+        "heard": "뭐라고 답할지 몰라서가 아니에요. 답하면 또 설명해야 할 것 같아서요."
+      },
+      {
+        "i": 3,
+        "start": 12.61,
+        "end": 16.21,
+        "match": 0.889,
+        "heard": "그래서 읽고, 미르고, 미룸만큼 더 미안해져요."
+      },
+      {
+        "i": 4,
+        "start": 16.81,
+        "end": 21.59,
+        "match": 1.0,
+        "heard": "사람이 싫은 게 아니에요. 오늘은 마음이 먼저 쉬고 싶은 거예요."
+      },
+      {
+        "i": 5,
+        "start": 22.19,
+        "end": 25.49,
+        "match": 1.0,
+        "heard": "읽고 미루는 편이에요 안 읽고 미루는 편이에요"
+      }
+    ],
+    "checks": [
+      "INFO beat 2 5.1s: 화면을 중간에 한 번 더 바꿈",
+      "INFO beat 4 4.8s: 화면을 중간에 한 번 더 바꿈",
+      "WARN 루프 없음: 마지막 문장이 훅의 단어를 다시 말하지 않음"
+    ],
+    "caption_lint": [
+      [
+        "PASS",
+        "LENGTH",
+        "240 / 2200자"
+      ],
+      [
+        "PASS",
+        "FIRST LINE",
+        "첫 줄 28자"
+      ],
+      [
+        "WARN",
+        "HOOK IS CONCRETE",
+        "더보기 전 구간에 숫자·구체 표현이 없음"
+      ],
+      [
+        "PASS",
+        "HASHTAGS",
+        "5개 (상한 5)"
+      ],
+      [
+        "WARN",
+        "ONE ASK",
+        "요청 0개 (1개 권장)"
+      ]
+    ],
+    "humanizer": {
+      "invisible": [],
+      "typographic": [],
+      "lexical": [],
+      "structures": [
+        {
+          "name": "Uniform sentence length (variation 0.33)",
+          "count": 10,
+          "fix": "Break one sentence in half. Let another run long. Machines write even."
+        }
+      ]
+    },
+    "music": "자체 제작 음원 (노란목도리)"
+  },
+  "caption_final": "세 시간 전에 읽었는데, 아직도 답을 못 했어요 🌙\n\n답장하기 싫은 게 아니에요.\n휴대폰은 손에 있는데\n손가락만 멈추는 밤이 있어요.\n\n답하면 또 설명해야 할 것 같아서\n읽고, 미루고\n미룬 만큼 더 미안해져요.\n\n사람이 싫은 게 아니에요.\n오늘은 마음이 먼저 쉬고 싶은 거예요.\n\n읽고 미루는 편이에요, 안 읽고 미루는 편이에요?\n답장 미루는 친구 떠오르면 조용히 보내줘도 돼요.\n\n🔊 AI 음성으로 제작한 영상입니다.\n🎵 음악: 자체 제작 음원 (노란목도리)\n\n#답장 #인간관계 #공감 #위로 #노란목도리상담소"
+}
