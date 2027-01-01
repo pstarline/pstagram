@@ -86,9 +86,9 @@ class Cast:
         return self.cache[key]
 
     def put(self, img, who, x, y, k=1.0, bend=0.0, sy=1.0, up=0.0, look=0.0, nod=0.0, mood="smile", blink=0.0, mouth=0.0,
-            joy=False, tear=None, light=1.0, blush=0.75, shadow=0.6):
+            joy=False, tear=None, light=1.0, blush=0.75, shadow=0.6, dye=0.0):
         """캐릭터 하나를 그리고 머리 (x, y, 반지름)을 돌려준다.
-        bend = 머리가 옆으로 간 거리(원본 px), sy = 키 비율, up = 발이 뜬 높이, look/nod = 얼굴의 좌우/상하 자리, tear = 눈물이 흐른 정도 0~1, joy = 웃는 눈(^ ^)."""
+        bend = 머리가 옆으로 간 거리(원본 px), sy = 키 비율, up = 발이 뜬 높이, look/nod = 얼굴의 좌우/상하 자리, tear = 눈물이 흐른 정도 0~1, joy = 웃는 눈(^ ^), dye = 찬 조명에서도 목도리의 노란색을 지키는 정도 0~1."""
         kind = "hero" if who == "hero" else "pal"
         (fx, fy), (hx, hy, D) = FOOT[kind], HEAD[kind]
         s, sx, HT = k * Z, 1 / np.sqrt(sy), 300
@@ -104,7 +104,12 @@ class Cast:
         *col, al = self.scaled(who, s)
         at = [v + fy, u + fx]
         a = nd.map_coordinates(al, at, order=3, prefilter=False).clip(0, 1)[..., None]
-        q = np.stack([nd.map_coordinates(c, at, order=3, prefilter=False) for c in col], -1).clip(0, 255) * np.float32(light)
+        q = np.stack([nd.map_coordinates(c, at, order=3, prefilter=False) for c in col], -1).clip(0, 255)
+        tone = np.broadcast_to(np.float32(light), 3)
+        if dye:
+            yarn = (((q[..., 0] - q[..., 2]) / (q[..., 0] + 1) - 0.25) / 0.2).clip(0, 1)[..., None] * dye
+            tone = tone * (1 - yarn) + tone.mean() * yarn
+        q = q * tone
         img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 - a) + q * a
         hh = (fy - hy) / HT
         cx, cy, D = x + s * (sx * (hx - fx) + bend * hh ** 1.6), y - up + s * sy * (hy - fy), D * s

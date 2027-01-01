@@ -177,6 +177,16 @@ plan.json 에 `carry` 를 넣으면 `reels/carry.py` 가 그린다 (pycairo, 로
 - 얼굴 묻기(`rest`)는 목도리 색으로 앞뒤를 나눠 머리만 목도리 뒤로 내린다.
 - 음성 타이밍이 바뀌면 `reels preview` → plan 의 `rings`, `cue` 를 새 시각으로 → 컷을 다시 그린다.
 
+## 화면: 뒤늦게 말이 떠오르는 밤 (`late`)
+웃고 떠드는 친구들 옆에서 굳은 주인공과 빈 말풍선(훅) → 1 혼자 남은 밤, 차오르는 말 → 2 입 앞에서 멈춘 말과 가슴의 얼음 → 3 머리 위 작은 화면에서 다시 도는 그 장면 → 목도리를 쥐고 고개 들기, 말이 빛이 됨 → 댓글 질문.
+비트의 `act`: hook → alone → freeze → replay → rest → ask. 컷은 `tools/wan/late_shots.py`, 말풍선·얼음·작은 화면·빛은 `reels/late.py` 가 그린다.
+- 첫 프레임의 주인공은 웃지 않는다. `Face` 의 기준 입은 살짝 웃는 입이라 `mood="none"` 으로 입을 빼고 `worry()` 로 처진 눈썹, 꾹 다문 입, 땀을 얹는다. `flat` 은 홍조 때문에 웃는 얼굴로 읽힌다.
+- 찬 조명(`light`)을 주면 목도리가 올리브색이 된다. `Cast.put(..., dye=0.85)` 로 노란색을 지킨다.
+- 작은 화면은 훅 컷을 그대로 다시 튼다(`crop` 만큼). 그래서 `replay` 를 보려면 `hook` 컷이 먼저 있어야 한다.
+- 화면의 "3시간 뒤" 는 첫 문장의 "세 시간" 과 같은 수여야 한다.
+- 얼어붙으면 떨림과 몸짓이 모두 멎는다. 친구는 계속 움직여서 혼자 멈춘 것이 보인다.
+- 음성 타이밍이 바뀌면 `reels preview` → plan 의 `cue`(born, chill, froze, warm) 를 새 시각으로 → 컷을 다시 그린다.
+
 ## Muse 지시서로 만드는 날 (예약 실행)
 `episodes/<slug>/script.md` 의 대본을 그대로 읽히고, 맨 아래 수정안을 우선한다. 지시서에 "첫 문장 교체 규칙"이 있으면 후보와 새 문장을 `skilltools.hookscore`(영어 직역 기준)로 재서 가장 높은 것을 쓰고 점수를 적는다. 승인 대신 키프레임을 직접 보고 고친다.
 끝나면 `episodes/<slug>/` 에 output.mp4, cover.jpg, plan.json 을 넣고 status.json 을 `video_ready`, owner `muse` 로 바꾼다. 게시는 Muse 가 한다.

@@ -114,11 +114,13 @@ class Face:
     def draw(self, img, x, y, D, mood="smile", blush=1.0, squeeze=(1.0, 1.0), blink=0.0, deg=0.0):
         """두 눈의 가운데를 (x, y) 에 두고 얼굴 전체를 그린다. squeeze 는 고개를 돌려 좁아 보이는 쪽(왼, 오른)의 비율,
         blink 는 0(뜸)~1(감음), deg 는 고개 기울기.
-        mood: smile(기준), flat(담담하게 다문 입), sad."""
+        mood: smile(기준), flat(담담하게 다문 입), sad, none(입 없음)."""
         k = D / REF_D
         c, s = np.cos(np.deg2rad(deg)), np.sin(np.deg2rad(deg))
         for n, (ox, oy) in self.offset.items():
             side = squeeze[0] if ox < 0 else squeeze[1]
+            if mood == "none" and n == "mouth":                             # 입은 부르는 쪽이 따로 그린다
+                continue
             eye, sad = n[:3] == "eye", mood == "sad" and n == "mouth"
             ox, oy = ox * side, oy + (0.018 * blink if eye else 0)
             sx = k * (side if n[:3] in ("eye", "blu") else 1.0) * (1 + 0.15 * blink if eye else 1)

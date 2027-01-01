@@ -795,3 +795,62 @@ def test_reply_answer_goes_away_before_explanations(tmp_path):
     assert sc.answer(sc.sent - 0.3)[0] == "응, 좋아!" and not sc.explains(sc.sent - 0.3)
     assert sc.answer(sc.T["later"] - 0.1) is None and len(sc.explains(sc.T["later"] - 0.1)) == 5
     assert sc.answer(sc.T["explain"] - 0.1)[0] == ""                       # 1번의 답장 칸은 비어 있다
+
+
+def _late_scene(tmp_path, gap=0.6, tail=1.7, **cfg):
+    from PIL import Image
+
+    from reels import late
+    says = ["할 말이 없는 게 아니에요. 늘 세 시간 늦게 와요.", "사람들 앞에서는 웃고 넘겼는데, 혼자 남으면 문장이 줄줄이 떠올라요.", "말이 느린 게 아니에요. 그 순간엔 마음이 먼저 얼어버린 거예요.",
+            "그래서 밤마다 그 장면을 다시 돌려봐요.", "늦게 떠오른 말도, 진짜 내 마음이에요.", "그 자리에서 말하는 편이에요, 집에 와서 떠오르는 편이에요?"]
+    beats, t = [], 0.0
+    for i, s in enumerate(says):
+        d = 0.42 * len(s.split()) + 0.4
+        ws = tts.align_words(s, [], d)
+        beats.append(tts.Beat(i, s, t, t + d, [W(w.text, w.start + t, w.end + t) for w in ws], s, 1.0))
+        t += d + gap
+    for sid, _ in late.SHOTS:
+        Image.new("RGB", (108, 192), (40, 40, 90)).save(tmp_path / f"{sid}.png")
+    conf = dict(title=["*뒤늦게 말이 떠오르는*", "사람의 역설"], dir=str(tmp_path), hook_break=5, after="3시간 뒤", empty=[652, 566, 884, 690],
+                say=[["hook", "친구1", "ㅋㅋㅋ", "hook", None, -1.0, 2.2, 150, 716, 38], ["hook", "친구2", "진짜?", "hook", None, -0.4, 9, 420, 690, 38],
+                     ["freeze", "친구1", "너는 어때?", "freeze", None, 0.15, 9, 190, 690, 42]],
+                stuck=[320, 846, 488, 936], chest=[706, 1120, 96],
+                words=[["아, 그때 말할걸", 470, 736], ["그 말은 좀 아팠어", 300, 656], ["사실은 서운했어", 690, 656], ["나도 할 말 있었는데", 400, 576], ["왜 웃었지", 760, 530]],
+                screen=[186, 466, 700, 760], crop=[20, 545, 920, 1060], final=["늦게 떠오른 말도,", "*진짜 내 마음*이에요"],
+                cta=["*그 자리에서* 말하는 편이에요,", "*집에 와서* 떠오르는 편이에요?"], cta_y=1388,
+                lights=[["그 말은 좀 아팠어", 200, 750, 150, 800], ["왜 웃었지", 800, 900, 850, 940]],
+                heads=dict(hook=[768, 880, 130], alone=[470, 950, 150], freeze=[706, 830, 150], replay=[430, 960, 150], rest=[462, 980, 156])) | cfg
+    return late.Scene({"late": conf, "beats": [{"act": a} for a in late.Scene.ACTS]}, beats, [w for b in beats for w in b.words], beats[-1].end + tail)
+
+
+def test_late_first_frame_contrast_and_question(tmp_path):
+    pytest.importorskip("cairo")
+    from reels import carry
+    sc = _late_scene(tmp_path)
+    assert sc.audit(fps=20) == []
+    assert {"제목", "자막", "빈 말풍선", "말풍선1", "말풍선2"} <= set(sc.layout(0.0))                       # 첫 프레임부터 오가는 말과 빈 말풍선, 제목, 훅
+    assert " ".join(sc.lead) == "할 말이 없는 게 아니에요. 늘 세 시간 늦게 와요." and sc.tag(sc.T["alone"] + 0.5)[0] == "3시간 뒤"
+    assert "큰 문장" in sc.layout(sc.second + 0.5) and "질문" in sc.layout(sc.total - 0.05) and sc.total - sc.ask >= 3
+    for _, t in sc.key_times():
+        carry.frame(sc, t)
+    assert "첫 프레임에" in " ".join(_late_scene(tmp_path, say=[]).audit(fps=2))
+
+
+def test_late_words_fill_up_then_turn_into_light(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _late_scene(tmp_path)
+    a, b = sc.T["alone"], sc.T["freeze"]
+    n = [len(sc.words(a + i * (b - a - 0.05) / 40)) for i in range(41)]
+    assert n == sorted(n) and n[0] == 0 and n[-1] == 5                     # 하나씩 차오르고 줄어들지 않는다
+    assert {g for *_, g, _ in sc.words(sc.warm - 0.1)} == {0.0} and {g for *_, g, _ in sc.words(sc.ask)} == {1.0}
+
+
+def test_late_word_freezes_before_it_is_said_and_scene_replays(tmp_path):
+    pytest.importorskip("cairo")
+    sc = _late_scene(tmp_path)
+    assert sc.stuck(sc.reach - 0.01) is None and sc.stuck(sc.chill)[2] == 0 and sc.ice(sc.chill) == 0
+    end = sc.T["replay"] - 0.05
+    assert sc.stuck(end)[2] == sc.ice(end) == 1 and abs(sc.stuck(end)[3]) == 0                            # 다 얼면 떨림도 멎는다
+    before, (now, rewinding), after = sc.scene_time(sc.back - 0.01)[0], sc.scene_time(sc.back + 0.3), sc.scene_time(sc.back + 0.6)
+    assert rewinding and now < before and not after[1] and after[0] < 0.5
+    assert max(sc.scene_time(sc.T["replay"] + i / 50)[0] for i in range(200)) <= sc.T["alone"] - 0.3        # 되감는 화면은 훅 장면을 넘지 않는다

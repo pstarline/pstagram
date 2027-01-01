@@ -27,16 +27,18 @@ PILE = len(WIDE)                                 # 메시지는 모두 일곱: �
 class Scene(youngest.Scene):
     ACTS = ["hook", "hold", "explain", "later", "rest", "ask"]
     KEY = "reply"
+    NUMBER, TITLE, FINAL = NUMBER, TITLE, FINAL
 
-    def setup(self):
-        T = self.T
+    def open(self, shots):
+        """훅 자막과 나머지 자막, 컷 순서, 머리 자리를 읽는다. shots = ((컷, 시작 act), ...), 마지막 컷은 rest(큰 문장과 질문)."""
+        T, after = self.T, shots[1][1]
         self.dir = Path(self.cfg["dir"])
         n = len(self.beats["hook"].words)                                  # 훅 자막은 첫 프레임부터 문장 전체가, 컷이 끝날 때까지
-        line, rest = [w for ch in self.chunks for w in ch][:n], [ch for ch in self.chunks if ch[0].start >= T["hold"] - 0.01]
+        line, rest = [w for ch in self.chunks for w in ch][:n], [ch for ch in self.chunks if ch[0].start >= T[after] - 0.01]
         cut = self.cfg.get("hook_break", 0)                                # 한 줄에 다 안 들어가는 훅은 둘로 나눈다
         self.lead = [" ".join(w.text for w in line[:cut]), " ".join(w.text for w in line[cut:])] if cut else []
         line[0] = carry.Word(line[0].text, 0.0, line[0].end)
-        line[-1] = carry.Word(line[-1].text, line[-1].start, max(line[-1].end, T["hold"] - 0.3))
+        line[-1] = carry.Word(line[-1].text, line[-1].start, max(line[-1].end, T[after] - 0.3))
         self.hook_words = line
         self.chunks = [ch for ch in rest if ch[0].start < T["rest"] - 0.01]                            # 큰 문장과 질문은 큰 글자가 대신한다
         for act, ns in self.cfg.get("lines", {}).items():                  # 자막을 뜻 단위로 끊는다 (act 마다 줄별 낱말 수)
@@ -46,11 +48,15 @@ class Scene(youngest.Scene):
                 self.chunks = sorted(keep + [ws[sum(ns[:i]):sum(ns[:i + 1])] for i in range(len(ns))], key=lambda ch: ch[0].start)
         if not cut:
             self.chunks.insert(0, line)
-        ends = [T[a] for _, a in SHOTS[1:]] + [self.total]
-        self.shots = [(s, T[a], e) for (s, a), e in zip(SHOTS, ends)]
-        self.count = {s: len(list((self.dir / s).glob("*.jpg"))) for s, _ in SHOTS}
+        ends = [T[a] for _, a in shots[1:]] + [self.total]
+        self.shots = [(s, T[a], e) for (s, a), e in zip(shots, ends)]
+        self.count = {s: len(list((self.dir / s).glob("*.jpg"))) for s, _ in shots}
         self.spots = {s: {int(k): v for f in (self.dir / s).glob("heads-*.json")
-                          for k, v in json.loads(f.read_text(encoding="utf-8")).items()} for s, _ in SHOTS}
+                          for k, v in json.loads(f.read_text(encoding="utf-8")).items()} for s, _ in shots}
+
+    def setup(self):
+        T = self.T
+        self.open(SHOTS)
         first = PILE - self.cfg.get("first", 4)                            # 첫 프레임에 이미 네 개, 나머지는 훅 동안 하나씩 온다
         span = T["hold"] - 1.0
         self.born = [-1.0] * (PILE - first) + [0.35 + span * i / max(first, 1) for i in range(first)]
@@ -200,19 +206,19 @@ class Scene(youngest.Scene):
         self.draw_bubbles(c, sid, t)
         c.pop_group_to_source()
         c.paint_with_alpha(1 - dim)
-        if sid in NUMBER:
+        if sid in self.NUMBER:
             k = max(pop(t, cur[1], 0.3), 0.01)
             c.save()
             c.translate(112, 505)
             c.scale(k, k)
-            text(c, str(NUMBER[sid]), 0, 56, 150, GOLD, lit=True)
+            text(c, str(self.NUMBER[sid]), 0, 56, 150, GOLD, lit=True)
             c.restore()
         if sid == "rest" and t < self.ask + 0.1:
             out = 1 - ramp(t, self.ask - 0.2, self.ask)
-            for line, (y, size), t0 in zip(self.cfg["final"], FINAL, (self.T["rest"], self.second, self.third)):
+            for line, (y, size), t0 in zip(self.cfg["final"], self.FINAL, (self.T["rest"], self.second, self.third)):
                 if (a := ramp(t, t0 - 0.05, t0 + 0.2) * out) > 0:
                     rich(c, line, CX, y + 14 * (1 - ramp(t, t0 - 0.05, t0 + 0.25)), size, a)
-        for line, (y, size) in zip(self.cfg["title"], TITLE):              # 고정 제목
+        for line, (y, size) in zip(self.cfg["title"], self.TITLE):              # 고정 제목
             rich(c, line, CX, y, size)
         if sid == "hook" and self.lead:
             self.draw_lead(c, t)
@@ -290,24 +296,15 @@ class Scene(youngest.Scene):
 
     def layout(self, t):
         sid, r = self.shot(t)[0], {}
-        w = max(width(s.replace("*", ""), z) for s, (_, z) in zip(self.cfg["title"], TITLE)) / 2
+        w = max(width(s.replace("*", ""), z) for s, (_, z) in zip(self.cfg["title"], self.TITLE)) / 2
         r["제목"] = (CX - w, 220, CX + w, 434)
-        if sid in NUMBER:
+        if sid in self.NUMBER:
             r["숫자"] = (70, 446, 156, 566)
-        for i, (x0, y0, x1, y1), _, clock in self.messages(t):
-            r[f"메시지{i + 1}"] = (x0, y0, x1 + (56 if clock else 0), y1)
-        if g := self.tag(t):
-            r["3시간 전"] = (g[1] - 50, g[2] - 34, g[1] + width(g[0], g[3]), g[2] + 8)
-        for i, (s, b, _) in enumerate(self.explains(t)):
-            r[f"설명{i + 1} {s}"] = b
-        if a := self.answer(t):
-            r["답장"] = a[1]
-        if sid == "hook":
-            x, y, w, h = self.cfg["ring"]
-            r["휴대폰"] = (max(x - w / 2 - 50, 24), y - h / 2, x + w / 2 + 50, y + h / 2)
+        r |= self.boxes(t)
         if sid == "rest" and t < self.ask:
-            w = max(width(s.replace("*", ""), z) for s, (_, z) in zip(self.cfg["final"], FINAL)) / 2
-            r["큰 문장"] = (CX - w, 462, CX + w, 720)
+            w = max(width(s.replace("*", ""), z) for s, (_, z) in zip(self.cfg["final"], self.FINAL)) / 2
+            (top, a), (low, b) = self.FINAL[0], self.FINAL[-1]
+            r["큰 문장"] = (CX - w, top - 0.89 * a, CX + w, low + 0.25 * b)
         elif sid == "hook" and self.lead:
             r["자막"] = self.lead_box()
         elif any(ch[0].start - 0.04 <= t < ch[-1].end + 0.22 for ch in self.chunks):
@@ -316,6 +313,28 @@ class Scene(youngest.Scene):
             r["질문"] = self.cta()
         return r
 
+    def boxes(self, t):
+        """이 편에만 있는 것들의 자리."""
+        r = {}
+        for i, (x0, y0, x1, y1), _, clock in self.messages(t):
+            r[f"메시지{i + 1}"] = (x0, y0, x1 + (56 if clock else 0), y1)
+        if g := self.tag(t):
+            r["3시간 전"] = (g[1] - 50, g[2] - 34, g[1] + width(g[0], g[3]), g[2] + 8)
+        for i, (s, b, _) in enumerate(self.explains(t)):
+            r[f"설명{i + 1} {s}"] = b
+        if a := self.answer(t):
+            r["답장"] = a[1]
+        if self.shot(t)[0] == "hook":
+            x, y, w, h = self.cfg["ring"]
+            r["휴대폰"] = (max(x - w / 2 - 50, 24), y - h / 2, x + w / 2 + 50, y + h / 2)
+        return r
+
+    def rules(self):
+        """이 편에만 있는 규칙: 어긴 것의 설명을 돌려준다."""
+        if (n := len(self.messages(self.T["hold"] - 0.1))) != PILE:
+            return [f"훅이 끝날 때 메시지가 {n}개: 다음 컷의 {PILE}개와 다름"]
+        return []
+
     def audit(self, fps=60):
         skip = ("마지막 문장이", "댓글 질문이", "큰 문장이")
         bad = [b for b in family.Scene.audit(self, fps) if not b.startswith(skip)]
@@ -323,6 +342,4 @@ class Scene(youngest.Scene):
             bad.append("큰 문장이 다 뜬 뒤 너무 짧음: gap 을 늘리세요")
         if self.total - self.ask < ASK:
             bad.append("댓글 질문이 3초보다 짧음: tail 을 늘리세요")
-        if (n := len(self.messages(self.T["hold"] - 0.1))) != PILE:
-            bad.append(f"훅이 끝날 때 메시지가 {n}개: 다음 컷의 {PILE}개와 다름")
-        return [b.replace("family_shots", "reply_shots") for b in bad]
+        return [b.replace("family_shots", f"{self.KEY}_shots") for b in bad + self.rules()]
